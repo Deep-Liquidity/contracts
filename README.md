@@ -15,8 +15,8 @@ The same IDs are used on devnet. The IDLs are in [`idl/`](idl/). The TypeScript 
 
 ## What is in this repository
 
-This tree is the exact source the mainnet binaries were built from (release commit `03a5c75`
-of DEEP's development repository), limited to what the build needs:
+This tree is the exact source of the token-pairs release (release commit `17d179d` of DEEP's
+development repository), limited to what the build needs:
 
 - `programs/`: the three programs, with their Rust tests;
 - `Cargo.toml`, `Cargo.lock`, `Anchor.toml`: the Cargo workspace (Anchor 1.2.0);
@@ -69,17 +69,51 @@ solana-verify verify-from-repo -u mainnet-beta \
   https://github.com/Deep-Liquidity/contracts
 ```
 
-Expected hashes (sha256 of the program bytes without trailing zeros, as `solana-verify` prints):
+Expected hashes (sha256 of the program bytes without trailing zeros, as `solana-verify` prints).
+This tree builds the token-pairs release, live on mainnet since 2026-11-27; before it, mainnet
+ran the previous release (`03a5c75`, git history of this repository):
 
-| Program | Hash |
-| --- | --- |
-| `deep_curve` | `3a63be6b995cd9e2e3bdc9175cb8ebf4283110cf1daa07a70256c555d15c4213` |
-| `deep_amm` | `17e8f45289d6ffda8e1b7b6e948d5c4b97fb1f8a2c748d6431177184300b6052` |
-| `deep_rewards` | `c06ca350c8051815dc4cbe9ac1826fbaaedd0910d17155f6508699265cf5c32d` |
+| Program | This tree (`17d179d`, live on mainnet) | Previous release (`03a5c75`) |
+| --- | --- | --- |
+| `deep_curve` | `ffdc8b44b380acca455bf4285798c863b989eec0c5270ce9d8373228906cabf7` | `3a63be6b995cd9e2e3bdc9175cb8ebf4283110cf1daa07a70256c555d15c4213` |
+| `deep_amm` | `8d33f4d3ed65889f1cf6d7f06b0c6de4d6dcfeb0c6d52092f1f2b3f877e93e81` | `17e8f45289d6ffda8e1b7b6e948d5c4b97fb1f8a2c748d6431177184300b6052` |
+| `deep_rewards` | `2132ec816470cd75da835e54c12bf89accad6eb669a79f3c28beeb8c0808fcb6` | `c06ca350c8051815dc4cbe9ac1826fbaaedd0910d17155f6508699265cf5c32d` |
 
 All three programs' upgrade authority is DEEP's Squads multisig vault
 `4vEQmhpGxVJNiLaYz16NVaYQqcp7GbZMwd5TR3cZtQqu`. An upgrade goes through the multisig and its
 time lock, and this repository is updated with the source of every upgrade.
+
+## Token pairs release: what changed for integrators
+
+A token can now launch on an approved quote asset (DEEP first) instead of SOL. SOL curves and
+every existing instruction, account list and layout offset are unchanged.
+
+- **BondingCurve.** A SOL curve stays 196 bytes. A token-paired curve is 236 bytes: the same
+  struct, whose `*_sol_*` fields hold the quote asset's base units, followed by two raw fields
+  that are **not** in the IDL type: `quote_mint` (pubkey at 196) and `rent_quote_spent` (u64 at
+  228). Its quote sits in the curve's associated token account for `quote_mint`.
+- **Events.** `quote_mint: Pubkey` is appended to `TokenCreated`, `TradeEvent`,
+  `CurveCompleted`, `CreatorFeesClaimed`, `ProtocolFeesSwept`, `HolderFeesSwept`, `Graduated`
+  and `ReferralFee`, on SOL curves too (the default key `11111111111111111111111111111111` =
+  SOL). No field moves. A decoder that rejects trailing bytes (Rust `try_from_slice` on the old
+  struct, a strict generated client) must be regenerated from the new IDLs.
+- **New in the IDLs:** `QuoteConfig`, `PendingQuoteConfig`, `SplitterMint`; `create_quote_config`
+  and its queue / apply / cancel instructions; `create_token_v2`, `buy_v2`, `sell_v2`,
+  `claim_creator_fees_v2`, `sweep_protocol_fees_v2`, `sweep_holder_fees_v2`,
+  `init_referral_quote_vault`, `claim_referral_quote`, `fund_graduation`, `graduate_v2`,
+  `sweep_grad_rent`, `sweep_quote_excess`, `distribute_token`; new events `GraduationFunded`,
+  `GradRentSwept`, `QuoteExcessSwept`, `TokenRevenueDistributed` and the QuoteConfig update
+  events; deep-curve errors 6044-6056.
+- **Referral share** (approved partners only, paid out of DEEP's protocol fee at no cost to the
+  trader): deep-curve `Referral`, `init_referral`, `set_referral_approved`, `claim_referral`,
+  `close_referral`, event `ReferralFee`, error 6043; deep-amm `ReferralVault`,
+  `init_referral_vault`, `claim_referral_vault`, `close_referral_vault`, event `ReferralFee`,
+  error 6030.
+- **Event self-CPI:** every event-emitting instruction takes the program's
+  `["__event_authority"]` account and the program id, and also records each event as an Anchor
+  event self-CPI (inner instruction), which log truncation cannot cut. Both are required.
+
+The TypeScript client for all of it is `@deepliquidity/sdk` 0.2.0.
 
 ## Tests
 

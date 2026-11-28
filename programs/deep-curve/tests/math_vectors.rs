@@ -559,6 +559,28 @@ fn v1_cross_language_vectors() {
     assert!(creator_total > 0 && holder_total > 0);
 }
 
+/// The `referral` section: the referrer's part of DEEP's protocol fee, rounded down, the
+/// rest DEEP's, and shares above the 50% ceiling rejected.
+#[test]
+fn referral_split_vectors() {
+    let v: Value = serde_json::from_str(VECTORS).unwrap();
+    let rows = v["referral"].as_array().expect("referral vectors");
+    assert!(rows.len() >= 40);
+    for r in rows {
+        let fee: u64 = r["protocolFee"].as_str().unwrap().parse().unwrap();
+        let share = r["shareBps"].as_u64().unwrap() as u16;
+        let res = deep_curve::math::referral_split(fee, share);
+        if r["ok"].as_bool().unwrap() {
+            let s = res.unwrap_or_else(|e| panic!("{r}: {e:?}"));
+            assert_eq!(s.referral.to_string(), r["referral"].as_str().unwrap(), "{r}");
+            assert_eq!(s.protocol.to_string(), r["protocol"].as_str().unwrap(), "{r}");
+            assert_eq!(s.referral as u128 + s.protocol as u128, fee as u128);
+        } else {
+            assert_eq!(res, Err(MathError::InvalidFee), "{r}");
+        }
+    }
+}
+
 /// The `feeSchedules` section: which Config fee schedules pass the on-chain cap.
 #[test]
 fn fee_schedule_cap_vectors() {
@@ -745,5 +767,91 @@ proptest! {
                 }
             }
         }
+    }
+}
+
+// ───────────── Multi-quote: 6-decimal quote curves ─────────────
+
+/// The `quote6` section (packages/curve-math `launchParamsForQuote`): curves quoted in a
+/// 6-decimal token, same math in quote base units. The Rust curve must agree bit for bit on
+/// every quote, fee split, state and graduation allocation, and on which quote-side virtual
+/// reserves can graduate. Every step reconciles: what the buyer pays is the curve's part plus
+/// the fee, what the curve gives on a sell is the seller's part plus the fee.
+#[test]
+fn quote6_cross_language_vectors() {
+    let v: Value = serde_json::from_str(VECTORS).unwrap();
+    let q6 = &v["quote6"];
+    let curves = q6["curves"].as_array().expect("quote6 vectors");
+    assert!(curves.len() >= 6);
+    let (mut checked, mut completed, mut dust_fee_rounded_up) = (0, 0, 0);
+    for seq in curves {
+        let name = seq["name"].as_str().unwrap();
+        let f = fees_v1(&seq["fees"]);
+        let mut c = Curve {
+            virtual_sol_reserves: s(&seq["initialVirtualQuote"]),
+            ..initial()
+        };
+        for (i, step) in seq["steps"].as_array().unwrap().iter().enumerate() {
+            let exp = &step["expect"];
+            let ok = exp["ok"].as_bool().unwrap();
+            let res = if step["op"] == "buy" {
+                quote_buy_v1(&c, s(&step["solIn"]), &f, 0).map(|(q, r)| {
+                    assert_eq!(q.tokens_out, s(&exp["tokensOut"]), "{name}[{i}] tokensOut");
+                    assert_eq!(q.sol_in, s(&exp["solCharged"]), "{name}[{i}] solCharged");
+                    assert_eq!(q.sol_in, q.sol_to_curve + q.fees.total, "{name}[{i}]");
+                    (q.fees, r, q.next)
+                })
+            } else {
+                quote_sell_v1(&c, s(&step["tokensIn"]), &f, 0).map(|(q, r)| {
+                    assert_eq!(q.sol_out, s(&exp["solOut"]), "{name}[{i}] solOut");
+                    assert_eq!(q.sol_from_curve, q.sol_out + q.fees.total, "{name}[{i}]");
+                    (q.fees, r, q.next)
+                })
+            };
+            match res {
+                Ok((fees, r, next)) => {
+                    assert!(ok, "{name}[{i}] expected error {}", exp["error"]);
+                    assert_eq!(fees.total, s(&exp["feeTotal"]), "{name}[{i}] feeTotal");
+                    assert_eq!(r.protocol, s(&exp["feeProtocol"]), "{name}[{i}]");
+                    assert_eq!(r.creator, s(&exp["feeCreator"]), "{name}[{i}]");
+                    assert_eq!(r.holder, s(&exp["feeHolder"]), "{name}[{i}]");
+                    assert_eq!(r.protocol + r.creator + r.holder, fees.total, "{name}[{i}]");
+                    if step["op"] == "buy" && s(&step["solIn"]) < 100 && fees.total > 0 {
+                        dust_fee_rounded_up += 1;
+                    }
+                    let st = &exp["state"];
+                    assert_eq!(next.virtual_sol_reserves, s(&st["virtualSolReserves"]));
+                    assert_eq!(next.virtual_token_reserves, s(&st["virtualTokenReserves"]));
+                    assert_eq!(next.real_sol_reserves, s(&st["realSolReserves"]));
+                    assert_eq!(next.real_token_reserves, s(&st["realTokenReserves"]));
+                    assert_eq!(next.complete, st["complete"].as_bool().unwrap());
+                    if next.complete {
+                        check_graduation(&next, 100, &exp["graduation"], name, i);
+                        completed += 1;
+                    }
+                    c = next;
+                }
+                Err(e) => {
+                    assert!(!ok, "{name}[{i}] unexpected error {e:?}");
+                    assert_eq!(e.code(), exp["error"].as_str().unwrap(), "{name}[{i}]");
+                }
+            }
+            checked += 1;
+        }
+    }
+    assert!(checked >= 60, "{checked}");
+    assert!(completed >= 6, "every quote6 curve completes");
+    assert!(dust_fee_rounded_up > 0, "dust buys pay a rounded-up fee");
+    for p in q6["graduationParams"].as_array().unwrap() {
+        let vq = s(&p["initialVirtualQuote"]);
+        let got = validate_graduation_params(
+            vq,
+            1_000_000_000 * UNIT,
+            800_000_000 * UNIT,
+            1_000_000_000 * UNIT,
+            100,
+        )
+        .is_ok();
+        assert_eq!(got, p["ok"].as_bool().unwrap(), "graduation params @ {vq}");
     }
 }

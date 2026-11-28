@@ -32,7 +32,7 @@ Modifications by the DEEP project (Apache-2.0 section 4(b)):
    output reserve with `InsufficientVault` before calling the curve math (upstream
    reached an `unwrap()` panic there). src/curve/* is still unmodified.
 
-6. DEEP builder share (owner decision 2026-10-06), the fund fee made the builder's
+6. Fund fee locked to a build-time wallet (2026-10-06)
    (superseded by 7: the rate is now 0; the owner and collect lock remain for legacy fund fees):
    - src/lib.rs `deep_keys`: new build-time `BUILDER` (env DEEP_BUILDER_WALLET; unset =
      system program id) and `BUILDER_FUND_FEE_RATE` (166_667, or 0 when unset);
@@ -46,7 +46,7 @@ Modifications by the DEEP project (Apache-2.0 section 4(b)):
    - src/error.rs: `BuilderFeeLocked` appended (6016); existing codes unchanged.
 
 7. DEEP V1 Phase 1 (owner decisions 2026-10-06, docs/V1_FEES.md): all DEEP revenue goes to the
-   deep-curve fee vault, whose splitter pays the builder 10%; the builder fund fee is retired:
+   deep-curve fee vault, which splits it on chain; the fixed fund fee is retired:
    - src/lib.rs `deep_keys`: new build-time `FEE_VAULT` (env DEEP_FEE_VAULT, the deep-curve PDA
      ["fee_vault"]; unset = system program id) and `MAX_TOTAL_FEE_RATE` (100_000, a 10% hard
      cap per side); `BUILDER_FUND_FEE_RATE` is now 0; `protocol_fee_owner::ID` resolves to
@@ -132,6 +132,36 @@ Modifications by the DEEP project (Apache-2.0 section 4(b)):
      independently; a side whose recipient cannot receive is skipped, not failed;
    - src/error.rs: `CreatePoolFeeAboveCap` (6026), `GraduationPermissionLocked` (6027),
      `InvalidPoolStatus` (6028), `HolderRewardsNeedDistributor` (6029) appended.
+
+10. Referral share (owner decision 2026-10-12, docs/REFERRALS.md): a V1 swap that names a
+   partner's referral vault (its first three remaining accounts: the vault, its token account
+   and the partner's deep-curve `Referral`) pays the partner `AmmConfig::referral_share_bps`
+   (20% by default, at most 50%) of DEEP's protocol fee in the quote token while that curve
+   `Referral` is approved (one approval for both venues, owner decision 2026-10-16); the trader
+   pays the same, the LP and reward fees are untouched, and an unusable referral is ignored,
+   never failing the swap.
+   - src/states/referral_vault.rs (new): `ReferralVault`, `referral_amount`, events
+     `ReferralFee` / `ReferralClaimed`;
+   - src/instructions/referral.rs (new): `init_referral_vault`, `claim_referral_vault`,
+     `close_referral_vault` (signed by the referrer), and the swap helpers;
+   - src/lib.rs `deep_keys`: deep-curve's program id and `Referral` layout, to read the approval;
+   - src/instructions/swap_base_{input,output}.rs: the referral accounts are split off the remaining
+     accounts (the rest are transfer-hook accounts), DEEP's accrual is reduced by the
+     referral, which is paid from the quote vault after the swap's transfers;
+   - src/states/config.rs: `referral_share_bps` carved out of the padding (size unchanged);
+   - src/instructions/admin/{create_config,update_config}.rs: a new V1 config starts at 20%;
+     parameter 15 sets the share, capped at 50%;
+   - src/error.rs: `ReferralShareAboveCap` appended; src/lib.rs: the three entry points.
+
+11. Multi-quote curves (owner decisions 2026-11-24, docs/MULTI_QUOTE.md section 5): no
+   account or layout change.
+   - src/instructions/initialize.rs: `initialize_v1` opens a Holder pool on any quote whose
+     (token, quote) deep-rewards distributor exists (remaining account); no longer WSOL only;
+   - src/lib.rs `deep_keys`: `create_pool_fee_waived`;
+   - src/instructions/initialize_with_permission.rs: no create-pool fee for deep-curve's
+     graduation payer on a pair without WSOL (graduation of a token-quoted curve);
+   - src/error.rs: the message of `HolderRewardsNeedSolQuote` (code unchanged);
+   - Cargo.toml: feature `litesvm-tests` and dev-dependencies for the new tests/litesvm.rs.
 
 Not modified: src/curve/{calculator,fees,constant_product}.rs (swap math of legacy pools,
 byte-identical to upstream), src/utils/*, src/states/{oracle,permission,

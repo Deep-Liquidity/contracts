@@ -20,6 +20,7 @@ devnet = []
 localnet = []
 client = []
 idl-build = ["anchor-lang/idl-build", "anchor-spl/idl-build"]
+litesvm-tests = []
 
 # Feature cfgs referenced by upstream macros (anchor #[program]/#[derive(Accounts)]
 # and the solana entrypoint) but not declared as our own features. Declaring them
@@ -50,3 +51,20 @@ proptest = "1.0"
 rand = "0.9.0"
 # DEEP: cross-language vectors (fixtures/deepswap-v1-vectors.json), tests only.
 serde_json = "1"
+# DEEP: LiteSVM tests of the multi-quote paths (tests/litesvm.rs), tests only. deep-rewards
+# provides the distributor a Holder pool needs.
+deep-rewards = { path = "../deep-rewards", features = ["no-entrypoint"] }
+litesvm = "0.17"
+solana-keypair = "3.1"
+solana-signer = "3"
+solana-transaction = "4.1"
+solana-message = "4.2"
+solana-transaction-error = "3.4"
+solana-instruction-error = "2.5"
+solana-account = "4"
+
+# LiteSVM integration tests need the compiled SBF artifacts; run via
+# `node scripts/programs-test.mjs --sbf` (builds the .so files first).
+[[test]]
+name = "litesvm"
+required-features = ["litesvm-tests"]

@@ -18,3 +18,6 @@ pub use support_mint_associated::*;
 
 pub mod creator_fee_share;
 pub use creator_fee_share::*;
+
+pub mod referral_vault;
+pub use referral_vault::*;

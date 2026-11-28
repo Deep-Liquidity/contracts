@@ -71,11 +71,12 @@ pub enum ErrorCode {
     /// an AmmConfig's current maximum is at most that ceiling too.
     #[msg("Reward rate must be 0 for Standard and at most 5% for Creator and Holder")]
     InvalidRewardRate,
-    /// DEEP V1: `initialize_v1` opens a Holder pool only when the quote token is WSOL. SOL is
-    /// always a reward asset of deep-rewards; any other token in a holder vault is paid to
-    /// holders only if its distributor exists, which this program cannot check, so such a
-    /// pool needs the permissioned `initialize_with_permission_v1`.
-    #[msg("A permissionless Holder Rewards pool must be quoted in SOL")]
+    /// DEEP V1: `initialize_v1` opens a Holder pool quoted in a token other than WSOL only
+    /// when the deep-rewards distributor of (the non-quote token, that quote) exists and is
+    /// passed as a remaining account (multi-quote curves; before them, never). Any other
+    /// token in a holder vault is "stray" to deep-rewards, so without that distributor the
+    /// pool's reward fees would have no way out to holders.
+    #[msg("A permissionless Holder Rewards pool must be quoted in SOL, or in a token whose rewards distributor exists")]
     HolderRewardsNeedSolQuote,
     /// DEEP V1: `initialize_v1` with a reward rate above the AmmConfig's current maximum
     /// (`max_reward_rate`, a rule for NEW pools only).
@@ -98,4 +99,7 @@ pub enum ErrorCode {
     /// be swept as stray and waits for the distributor.
     #[msg("A Holder Rewards pool needs its deep-rewards distributor to exist first")]
     HolderRewardsNeedDistributor,
+    /// DEEP (docs/REFERRALS.md): `AmmConfig::referral_share_bps` above 50% of DEEP's fee.
+    #[msg("Referral share is above the 50% ceiling of DEEP's protocol fee")]
+    ReferralShareAboveCap,
 }

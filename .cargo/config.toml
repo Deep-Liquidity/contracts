@@ -12,14 +12,12 @@
 # a release branch, and on a release branch fails unless it equals this file byte for byte.
 #
 # Values (docs/MAINNET.md, "Fixed addresses"; checked by packages/sdk/test/release-config.test.ts):
-#   Squads multisig   yYb55Wc4wE6jvjBMmWANKoFHMGs49seZ71GFetcXzWr (2-of-3, autonomous)
+#   Squads multisig   yYb55Wc4wE6jvjBMmWANKoFHMGs49seZ71GFetcXzWr
 #   vault #0          4vEQmhpGxVJNiLaYz16NVaYQqcp7GbZMwd5TR3cZtQqu  admin and (shared creator-fee) fee owner
 #   DEEP fee vault    8a2XakVBzdMRJ6gMY6u8mvebzJGgbmG6nVBVPB8uwBVZ  deep-curve PDA ["fee_vault"] (DEEP V1):
 #                     the only AmmConfig protocol owner; all DEEP revenue is split from it
 #   fee vault WSOL    EcnANJ5kYr7a8LpiH4ETkSGD3r7SDdicUn9ttf5MWCir  create-pool fee receiver (DEEP V1)
-#   DEEP Builder      7S9b5c2vEYhiVzqijW2SehGzJ5DAio1X2KdN2fEXgykX  builder wallet (a separate Squads v4
-#                     vault, owner decision 2026-10-06): 10% of ALL DEEP revenue, paid by the deep-curve
-#                     splitter's `distribute`; compiled into deep-curve and deep-amm (DEEP_BUILDER_WALLET)
+#   DEEP_BUILDER_WALLET 7S9b5c2vEYhiVzqijW2SehGzJ5DAio1X2KdN2fEXgykX  compiled into deep-curve and deep-amm
 [env]
 DEEP_AMM_ADMIN = { value = "4vEQmhpGxVJNiLaYz16NVaYQqcp7GbZMwd5TR3cZtQqu", force = true }
 DEEP_AMM_FEE_OWNER = { value = "4vEQmhpGxVJNiLaYz16NVaYQqcp7GbZMwd5TR3cZtQqu", force = true }

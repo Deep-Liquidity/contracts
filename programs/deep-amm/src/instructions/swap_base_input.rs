@@ -6,6 +6,7 @@ use anchor_lang::prelude::*;
 use anchor_lang::solana_program;
 use anchor_spl::token_interface::{Mint, TokenAccount, TokenInterface};
 
+#[event_cpi]
 #[derive(Accounts)]
 pub struct Swap<'info> {
     /// The user performing the swap
@@ -90,14 +91,14 @@ pub fn swap_fee_model(pool_state: &PoolState, amm_config: &AmmConfig) -> Result<
 }
 
 /// DEEP V1: the fee parts of one V1 swap, all in the quote token (see `SwapFeesV1`).
-pub fn emit_swap_fees_v1(
+pub fn swap_fees_v1(
     pool_id: Pubkey,
     pool_state: &PoolState,
     result: &crate::curve::calculator::SwapResult,
     is_buy: bool,
     quote_mint: Pubkey,
-) {
-    emit!(SwapFeesV1 {
+) -> SwapFeesV1 {
+    SwapFeesV1 {
         pool_id,
         is_buy,
         quote_mint,
@@ -105,10 +106,33 @@ pub fn emit_swap_fees_v1(
         protocol_fee: u64::try_from(result.protocol_fee).unwrap(),
         reward_fee: u64::try_from(result.creator_fee).unwrap(),
         reward_model: pool_state.reward_model,
-    });
+    }
 }
 
-pub fn swap_base_input(ctx: Context<Swap>, amount_in: u64, minimum_amount_out: u64) -> Result<()> {
+/// DEEP: a swap's events, as log lines first (`SwapEvent` then, for a V1 pool, its
+/// `SwapFeesV1`, back to back as before) and then both again through the event CPI in the same
+/// order. Log readers that pair the two lines keep working; the CPI copies are never truncated.
+pub fn emit_swap_events(
+    ctx_event_authority: &AccountInfo<'_>,
+    swap: SwapEvent,
+    fees: Option<SwapFeesV1>,
+) -> Result<()> {
+    emit!(swap);
+    if let Some(f) = &fees {
+        emit!(*f);
+    }
+    crate::emit_event_cpi(&swap, ctx_event_authority)?;
+    if let Some(f) = &fees {
+        crate::emit_event_cpi(f, ctx_event_authority)?;
+    }
+    Ok(())
+}
+
+pub fn swap_base_input<'info>(
+    ctx: Context<'info, Swap<'info>>,
+    amount_in: u64,
+    minimum_amount_out: u64,
+) -> Result<()> {
     let block_timestamp = solana_program::clock::Clock::get()?.unix_timestamp as u64;
     let pool_id = ctx.accounts.pool_state.key();
     let pool_state = &mut ctx.accounts.pool_state.load_mut()?;
@@ -208,9 +232,45 @@ pub fn swap_base_input(ctx: Context<Swap>, amount_in: u64, minimum_amount_out: u
         (amount_out, transfer_fee)
     };
 
+    // DEEP (docs/REFERRALS.md): referral accounts, when present, come first in the remaining
+    // accounts; the rest are transfer-hook accounts. On a V1 swap a usable referral takes its
+    // share of DEEP's protocol fee (quote token) before the rest accrues for DEEP.
+    let (referral_accounts, hook_accounts) =
+        crate::instructions::split_referral_accounts(ctx.remaining_accounts);
+    let protocol_fee_total = u64::try_from(result.protocol_fee).unwrap();
+    let (quote_mint_info, quote_program_info, quote_vault_info, quote_decimals) =
+        if is_creator_fee_on_input {
+            (
+                ctx.accounts.input_token_mint.to_account_info(),
+                ctx.accounts.input_token_program.to_account_info(),
+                ctx.accounts.input_vault.to_account_info(),
+                ctx.accounts.input_token_mint.decimals,
+            )
+        } else {
+            (
+                ctx.accounts.output_token_mint.to_account_info(),
+                ctx.accounts.output_token_program.to_account_info(),
+                ctx.accounts.output_vault.to_account_info(),
+                ctx.accounts.output_token_mint.decimals,
+            )
+        };
+    let referral = if is_v1 {
+        crate::instructions::resolve_swap_referral(
+            referral_accounts,
+            quote_mint_info.key,
+            quote_program_info.key,
+            ctx.accounts.amm_config.referral_share_bps,
+            protocol_fee_total,
+            ctx.accounts.payer.key,
+        )
+    } else {
+        None
+    };
+    let referral_amount = referral.as_ref().map_or(0, |r| r.amount);
+
     if is_v1 {
         pool_state.update_fees_v1(
-            u64::try_from(result.protocol_fee).unwrap(),
+            protocol_fee_total - referral_amount,
             u64::try_from(result.creator_fee).unwrap(),
             trade_direction,
             is_creator_fee_on_input,
@@ -224,7 +284,7 @@ pub fn swap_base_input(ctx: Context<Swap>, amount_in: u64, minimum_amount_out: u
         )?;
     }
 
-    emit!(SwapEvent {
+    let swap_event = SwapEvent {
         pool_id,
         input_vault_before: total_input_token_amount,
         output_vault_before: total_output_token_amount,
@@ -238,9 +298,9 @@ pub fn swap_base_input(ctx: Context<Swap>, amount_in: u64, minimum_amount_out: u
         trade_fee: u64::try_from(result.trade_fee).unwrap(),
         creator_fee: u64::try_from(result.creator_fee).unwrap(),
         creator_fee_on_input: is_creator_fee_on_input,
-    });
-    if is_v1 {
-        emit_swap_fees_v1(
+    };
+    let fees_v1 = if is_v1 {
+        Some(swap_fees_v1(
             pool_id,
             pool_state,
             &result,
@@ -250,8 +310,15 @@ pub fn swap_base_input(ctx: Context<Swap>, amount_in: u64, minimum_amount_out: u
             } else {
                 ctx.accounts.output_token_mint.key()
             },
-        );
-    }
+        ))
+    } else {
+        None
+    };
+    emit_swap_events(
+        &ctx.accounts.event_authority.to_account_info(),
+        swap_event,
+        fees_v1,
+    )?;
     require_gte!(constant_after, constant_before);
 
     transfer_from_user_to_pool_vault(
@@ -262,6 +329,7 @@ pub fn swap_base_input(ctx: Context<Swap>, amount_in: u64, minimum_amount_out: u
         ctx.accounts.input_token_program.to_account_info(),
         input_transfer_amount,
         ctx.accounts.input_token_mint.decimals,
+        hook_accounts,
     )?;
 
     transfer_from_pool_vault_to_user(
@@ -273,7 +341,25 @@ pub fn swap_base_input(ctx: Context<Swap>, amount_in: u64, minimum_amount_out: u
         output_transfer_amount,
         ctx.accounts.output_token_mint.decimals,
         &[&[crate::AUTH_SEED.as_bytes(), &[pool_state.auth_bump]]],
+        hook_accounts,
     )?;
+
+    if let Some(r) = &referral {
+        crate::instructions::pay_swap_referral(
+            r,
+            &ctx.accounts.event_authority.to_account_info(),
+            ctx.accounts.authority.to_account_info(),
+            quote_vault_info,
+            quote_mint_info,
+            quote_program_info,
+            quote_decimals,
+            pool_state.auth_bump,
+            pool_id,
+            ctx.accounts.payer.key(),
+            is_creator_fee_on_input,
+            protocol_fee_total,
+        )?;
+    }
 
     // update the previous price to the observation
     ctx.accounts.observation_state.load_mut()?.update(

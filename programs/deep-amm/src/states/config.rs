@@ -47,8 +47,12 @@ pub struct AmmConfig {
     /// pool's own rate (`PoolState::reward_rate_snapshot`) never changes, and
     /// `initialize_with_permission_v1` (graduation) is not subject to it.
     pub max_reward_rate: u64,
+    /// DEEP (docs/REFERRALS.md): the referrer's share of DEEP's protocol fee on a V1 swap
+    /// that names a referral vault, bps of DEEP's fee (not a trader fee), at most
+    /// `MAX_REFERRAL_SHARE_BPS` (50%). Carved out of the padding: 0 on configs written before.
+    pub referral_share_bps: u64,
     /// padding
-    pub padding: [u64; 8],
+    pub padding: [u64; 7],
 }
 
 /// `AmmConfig::fee_model` / `PoolState::fee_model` values.
@@ -63,6 +67,7 @@ pub const AMM_CONFIG_BUY_PROTOCOL_FEE_RATE_OFFSET: usize = 140;
 pub const AMM_CONFIG_SELL_LP_FEE_RATE_OFFSET: usize = 148;
 pub const AMM_CONFIG_SELL_PROTOCOL_FEE_RATE_OFFSET: usize = 156;
 pub const AMM_CONFIG_MAX_REWARD_RATE_OFFSET: usize = 164;
+pub const AMM_CONFIG_REFERRAL_SHARE_BPS_OFFSET: usize = 172;
 
 impl AmmConfig {
     pub const LEN: usize = 8 + 1 + 1 + 2 + 4 * 8 + 32 * 2 + 8 + 8 + 8 * 14;
@@ -73,6 +78,10 @@ impl AmmConfig {
     /// change can make a pool unpriceable or a graduation fail. The current maximum reward
     /// rate for new pools stays at or under its ceiling.
     pub fn validate_v1_rates(&self) -> Result<()> {
+        require!(
+            self.referral_share_bps <= super::MAX_REFERRAL_SHARE_BPS,
+            crate::error::ErrorCode::ReferralShareAboveCap
+        );
         require!(
             self.max_reward_rate <= crate::deep_keys::MAX_REWARD_RATE,
             crate::error::ErrorCode::InvalidRewardRate
@@ -146,7 +155,8 @@ mod config_test {
             sell_lp_fee_rate: 14,
             sell_protocol_fee_rate: 15,
             max_reward_rate: 16,
-            padding: [0; 8],
+            referral_share_bps: 17,
+            padding: [0; 7],
         };
         let mut data = Vec::new();
         cfg.try_serialize(&mut data).unwrap();
@@ -161,7 +171,8 @@ mod config_test {
         assert_eq!(u64_at(AMM_CONFIG_SELL_LP_FEE_RATE_OFFSET), 14);
         assert_eq!(u64_at(AMM_CONFIG_SELL_PROTOCOL_FEE_RATE_OFFSET), 15);
         assert_eq!(u64_at(AMM_CONFIG_MAX_REWARD_RATE_OFFSET), 16);
-        assert_eq!(data[172..], [0u8; 64]);
+        assert_eq!(u64_at(AMM_CONFIG_REFERRAL_SHARE_BPS_OFFSET), 17);
+        assert_eq!(data[180..], [0u8; 56]);
 
         // a pre-V1 account: same bytes with the old padding all zero
         let mut old = data.clone();
@@ -176,8 +187,9 @@ mod config_test {
                 legacy.sell_lp_fee_rate,
                 legacy.sell_protocol_fee_rate,
                 legacy.max_reward_rate,
+                legacy.referral_share_bps,
             ),
-            (0, 0, 0, 0, 0)
+            (0, 0, 0, 0, 0, 0)
         );
     }
 

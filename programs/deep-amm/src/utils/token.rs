@@ -4,8 +4,9 @@ use anchor_lang::{prelude::*, system_program};
 use anchor_spl::token_2022::spl_token_2022::{
     self,
     extension::{
+        pausable::PausableConfig,
         transfer_fee::{TransferFeeConfig, MAX_FEE_BASIS_POINTS},
-        BaseStateWithExtensions, ExtensionType, StateWithExtensions,
+        transfer_hook, BaseStateWithExtensions, ExtensionType, StateWithExtensions,
     },
 };
 use anchor_spl::{
@@ -22,22 +23,21 @@ pub fn transfer_from_user_to_pool_vault<'a>(
     token_program: AccountInfo<'a>,
     amount: u64,
     mint_decimals: u8,
+    hook_accounts: &[AccountInfo<'a>],
 ) -> Result<()> {
     if amount == 0 {
         return Ok(());
     }
-    token_2022::transfer_checked(
-        CpiContext::new(
-            *token_program.key,
-            token_2022::TransferChecked {
-                from,
-                to: to_vault,
-                authority,
-                mint,
-            },
-        ),
+    transfer_checked_with_hook(
+        token_program,
+        from,
+        mint,
+        to_vault,
+        authority,
         amount,
         mint_decimals,
+        &[],
+        hook_accounts,
     )
 }
 
@@ -50,24 +50,122 @@ pub fn transfer_from_pool_vault_to_user<'a>(
     amount: u64,
     mint_decimals: u8,
     signer_seeds: &[&[&[u8]]],
+    hook_accounts: &[AccountInfo<'a>],
 ) -> Result<()> {
     if amount == 0 {
         return Ok(());
     }
-    token_2022::transfer_checked(
-        CpiContext::new_with_signer(
-            *token_program.key,
-            token_2022::TransferChecked {
-                from: from_vault,
-                to,
-                authority,
-                mint,
-            },
-            signer_seeds,
-        ),
+    transfer_checked_with_hook(
+        token_program,
+        from_vault,
+        mint,
+        to,
+        authority,
         amount,
         mint_decimals,
+        signer_seeds,
+        hook_accounts,
     )
+}
+
+/// DEEP: the transfer-hook program of a Token-2022 mint, when it has an active one.
+pub fn transfer_hook_program(mint: &AccountInfo) -> Result<Option<Pubkey>> {
+    if *mint.owner != token_2022::Token2022::id() {
+        return Ok(None);
+    }
+    let data = mint.try_borrow_data()?;
+    let state = StateWithExtensions::<spl_token_2022::state::Mint>::unpack(&data)?;
+    Ok(transfer_hook::get_program_id(&state))
+}
+
+/// DEEP: true when a Token-2022 mint with the Pausable extension is paused right now. Every
+/// transfer of such a mint fails until its issuer resumes it.
+pub fn mint_is_paused(mint: &AccountInfo) -> bool {
+    if *mint.owner != token_2022::Token2022::id() {
+        return false;
+    }
+    let Ok(data) = mint.try_borrow_data() else {
+        return false;
+    };
+    let Ok(state) = StateWithExtensions::<spl_token_2022::state::Mint>::unpack(&data) else {
+        return false;
+    };
+    state
+        .get_extension::<PausableConfig>()
+        .map(|p| bool::from(p.paused))
+        .unwrap_or(false)
+}
+
+/// DEEP: true when a transfer of `mint` can be made with `hook_accounts`: the mint has no
+/// active transfer hook, or the hook program is among the accounts passed. A keeper uses it
+/// to leave a side accrued instead of failing the whole instruction.
+pub fn hook_accounts_present(mint: &AccountInfo, hook_accounts: &[AccountInfo]) -> bool {
+    match transfer_hook_program(mint) {
+        Ok(None) => true,
+        Ok(Some(hook)) => hook_accounts.iter().any(|a| *a.key == hook),
+        Err(_) => false,
+    }
+}
+
+/// DEEP: `TransferChecked`, forwarding transfer-hook accounts when the mint has an active hook
+/// (Token-2022 TransferHook extension, the spl-transfer-hook-interface pattern).
+///
+/// Without a hook this is exactly the upstream CPI. With one, the instruction's remaining
+/// accounts (the hook program, its `["extra-account-metas", mint]` validation account and the
+/// extra accounts it lists, resolved by the client) are appended to the `TransferChecked`
+/// instruction. Token-2022 then calls the hook's `Execute` and picks the accounts it needs
+/// from them by address; anything else appended is ignored. Missing accounts make the
+/// transfer, and so the whole instruction, fail: nothing moves.
+#[allow(clippy::too_many_arguments)]
+fn transfer_checked_with_hook<'a>(
+    token_program: AccountInfo<'a>,
+    from: AccountInfo<'a>,
+    mint: AccountInfo<'a>,
+    to: AccountInfo<'a>,
+    authority: AccountInfo<'a>,
+    amount: u64,
+    decimals: u8,
+    signer_seeds: &[&[&[u8]]],
+    hook_accounts: &[AccountInfo<'a>],
+) -> Result<()> {
+    if transfer_hook_program(&mint)?.is_none() {
+        return token_2022::transfer_checked(
+            CpiContext::new_with_signer(
+                *token_program.key,
+                token_2022::TransferChecked {
+                    from,
+                    to,
+                    authority,
+                    mint,
+                },
+                signer_seeds,
+            ),
+            amount,
+            decimals,
+        );
+    }
+    let mut ix = spl_token_2022::instruction::transfer_checked(
+        token_program.key,
+        from.key,
+        mint.key,
+        to.key,
+        authority.key,
+        &[],
+        amount,
+        decimals,
+    )?;
+    let mut infos = vec![from, mint, to, authority];
+    for a in hook_accounts {
+        ix.accounts.push(if a.is_writable {
+            AccountMeta::new(*a.key, false)
+        } else {
+            AccountMeta::new_readonly(*a.key, false)
+        });
+        infos.push(a.clone());
+    }
+    infos.push(token_program);
+    anchor_lang::solana_program::program::invoke_signed(&ix, &infos, signer_seeds)
+        .map_err(Into::into)
 }
 
 /// Issue a spl_token `MintTo` instruction.

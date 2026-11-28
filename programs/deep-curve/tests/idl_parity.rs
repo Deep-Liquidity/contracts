@@ -24,16 +24,36 @@ fn idl_address_matches_program_id() {
 fn idl_instructions_match_sdk_vectors() {
     let idl: Value = serde_json::from_str(IDL).unwrap();
     let vectors: Value = serde_json::from_str(VECTORS).unwrap();
-    let vecs = vectors["instructions"].as_object().unwrap();
+    // The IDL describes the upgraded programs, whose emitting instructions take the two
+    // `#[event_cpi]` accounts: the `instructions_cpi` shape (ix_vectors.rs checks that the
+    // legacy shape, `instructions`, is the same minus that pair).
+    let vecs = vectors["instructions_cpi"].as_object().unwrap();
 
     let mut covered = std::collections::BTreeSet::new();
     for (vec_name, v) in vecs {
+        // deep-amm's referral-vault vectors are checked by ix_vectors.rs against its structs
+        if v["programId"].as_str() != Some(deep_curve::ID.to_string().as_str()) {
+            continue;
+        }
         // variants such as "graduate_low_mint" / "create_token_holder" exercise the same
         // instruction
-        let name = if vec_name.starts_with("graduate") {
+        let exact = idl["instructions"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|i| i["name"] == vec_name.as_str());
+        let name = if exact {
+            vec_name.as_str()
+        } else if vec_name == "buy_v2_with_referrer" {
+            "buy_v2"
+        } else if vec_name.starts_with("graduate_v2") {
+            "graduate_v2"
+        } else if vec_name.starts_with("graduate") {
             "graduate"
         } else if vec_name.starts_with("create_token") {
             "create_token"
+        } else if vec_name == "buy_with_referrer" {
+            "buy"
         } else {
             vec_name.as_str()
         };
@@ -45,11 +65,31 @@ fn idl_instructions_match_sdk_vectors() {
             .unwrap_or_else(|| panic!("IDL has no instruction `{name}` (vector {vec_name})"));
         covered.insert(name.to_string());
 
-        let accts = ix["accounts"].as_array().unwrap();
+        // a nested account struct (`graduate_v2.amm`) is one IDL entry with its own `accounts`;
+        // on the wire it is flattened in place
+        fn flatten(v: &Value, out: &mut Vec<Value>) {
+            for a in v.as_array().unwrap() {
+                if a.get("accounts").is_some() {
+                    flatten(&a["accounts"], out);
+                } else {
+                    out.push(a.clone());
+                }
+            }
+        }
+        let mut flat = Vec::new();
+        flatten(&ix["accounts"], &mut flat);
+        let accts = &flat;
         let keys = v["keys"].as_array().unwrap();
-        // `distribute` takes the splitter destinations as remaining accounts after its own.
-        if name == "distribute" {
+        // `distribute` / `distribute_token` take the splitter destinations (their ATAs) as
+        // remaining accounts after their own.
+        if name == "distribute" || name == "distribute_token" {
             assert!(keys.len() > accts.len(), "{vec_name}: account count");
+        } else if vec_name == "buy_with_referrer" || vec_name == "graduate_v2_holder" {
+            // the referral account / the (mint, quote) distributor is one remaining account
+            assert_eq!(keys.len(), accts.len() + 1, "{vec_name}: account count");
+        } else if vec_name == "buy_v2_with_referrer" {
+            // the referral account and the referrer's quote vault
+            assert_eq!(keys.len(), accts.len() + 2, "{vec_name}: account count");
         } else {
             assert_eq!(accts.len(), keys.len(), "{vec_name}: account count");
         }
@@ -77,7 +117,7 @@ fn idl_instructions_match_sdk_vectors() {
             // `builder` (distribute) is pinned to the BUILD-TIME
             // DEEP_BUILDER_WALLET the same way; the SDK takes it as a caller parameter too.
             // These are the only build-dependent fixed addresses, so they are not compared.
-            let build_time = (name == "graduate" && an == "create_pool_fee") || an == "builder";
+            let build_time = ((name == "graduate" || name == "graduate_v2") && an == "create_pool_fee") || an == "builder";
             if let Some(addr) = a["address"].as_str().filter(|_| !build_time) {
                 assert_eq!(
                     addr,

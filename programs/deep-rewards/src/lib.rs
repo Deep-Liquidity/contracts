@@ -95,6 +95,50 @@ pub const PENDING_CONFIG_V1_SIZE: usize = 280;
 /// `PendingRewardsConfig` size now (`8 + INIT_SPACE`, unit-tested).
 pub const PENDING_CONFIG_V2_SIZE: usize = PENDING_CONFIG_V1_SIZE + 32;
 
+/// deep-curve (programs/deep-curve), the same id on every cluster (deep-amm compiles the same
+/// one, `deep_keys::DEEP_CURVE_PROGRAM_ID`). Only a token it launched on a token quote makes
+/// `init_distributor` permissionless (docs/MULTI_QUOTE.md section 6, security review M-2).
+pub const DEEP_CURVE_PROGRAM_ID: Pubkey =
+    Pubkey::from_str_const("7czURwVLkQpcF1HVhhZU5GGzvPA8YniogZY1BhZHCDtA");
+/// deep-curve `BondingCurve` seed: `["curve", mint]`.
+pub const BONDING_CURVE_SEED: &[u8] = b"curve";
+/// deep-curve `BondingCurve` discriminator (`sha256("account:BondingCurve")[..8]`, unit-tested).
+pub const BONDING_CURVE_DISCRIMINATOR: [u8; 8] = [23, 183, 248, 55, 96, 216, 172, 96];
+/// A token-quoted (v4) curve is at least this long; shorter curves are SOL-quoted.
+pub const BONDING_CURVE_V4_SIZE: usize = 236;
+/// Fixed `BondingCurve` offsets (docs/MULTI_QUOTE.md section 2): mint Pubkey at 8, the raw v4
+/// `quote_mint` Pubkey at 196.
+pub const BONDING_CURVE_MINT_OFFSET: usize = 8;
+pub const BONDING_CURVE_QUOTE_MINT_OFFSET: usize = 196;
+
+/// True when `account` is deep-curve's `BondingCurve` of `mint` quoted in `reward_mint`: at the
+/// canonical PDA `["curve", mint]` of the compiled deep-curve id, owned by deep-curve, with the
+/// `BondingCurve` discriminator, the same mint, at least the v4 length and the raw quote mint
+/// at byte 196 equal to `reward_mint`. Only deep-curve can create an account it owns at its own
+/// PDA, and it writes a token quote only in `create_token_v2`, which requires the quote's
+/// `QuoteConfig` (approved by DEEP's Config admin). So the pair is a real DEEP launch on an
+/// approved quote: neither an arbitrary mint nor a SOL curve's token qualifies (security
+/// review M-2; the check used to be the quote's QuoteConfig alone, i.e. any mint X).
+pub fn is_deep_curve_token(account: &AccountInfo, mint: &Pubkey, reward_mint: &Pubkey) -> bool {
+    if *account.owner != DEEP_CURVE_PROGRAM_ID || *reward_mint == Pubkey::default() {
+        return false;
+    }
+    let expected =
+        Pubkey::find_program_address(&[BONDING_CURVE_SEED, mint.as_ref()], &DEEP_CURVE_PROGRAM_ID)
+            .0;
+    if *account.key != expected {
+        return false;
+    }
+    let Ok(data) = account.try_borrow_data() else {
+        return false;
+    };
+    let (m, q) = (BONDING_CURVE_MINT_OFFSET, BONDING_CURVE_QUOTE_MINT_OFFSET);
+    data.len() >= BONDING_CURVE_V4_SIZE
+        && data[..8] == BONDING_CURVE_DISCRIMINATOR
+        && data[m..m + 32] == mint.to_bytes()
+        && data[q..q + 32] == reward_mint.to_bytes()
+}
+
 #[program]
 pub mod deep_rewards {
     use super::*;
@@ -311,18 +355,28 @@ pub mod deep_rewards {
     }
 
     /// Creates the distributor for (`mint`, `reward_mint`). Admin or root authority (the
-    /// keeper inits Holder-Rewards tokens). For SOL the payer funds the holder vault's 0-byte
-    /// rent minimum (kept as `vault_reserve`, so every lamport already deposited stays
-    /// distributable) and the vault's WSOL ATA; for a token it funds the vault's ATA.
+    /// keeper inits Holder-Rewards tokens), or ANYONE when `mint` was launched on deep-curve
+    /// with `reward_mint` as its quote: then the first remaining account must be deep-curve's
+    /// `BondingCurve` of `mint` (`is_deep_curve_token`; multi-quote curves,
+    /// docs/MULTI_QUOTE.md section 6, security review M-2).
+    /// For SOL the payer funds the holder vault's 0-byte rent minimum (kept as
+    /// `vault_reserve`, so every lamport already deposited stays distributable) and the vault's
+    /// WSOL ATA; for a token it funds the vault's ATA.
     pub fn init_distributor(ctx: Context<InitDistributor>) -> Result<()> {
         let a = &ctx.accounts;
         let cfg = &a.config;
         let signer = a.authority.key();
+        let reward_mint = a.reward_mint.key();
+        let mint_key = a.mint.key();
         require!(
-            signer == cfg.admin || signer == cfg.root_authority,
+            signer == cfg.admin
+                || signer == cfg.root_authority
+                || ctx
+                    .remaining_accounts
+                    .first()
+                    .is_some_and(|c| is_deep_curve_token(c, &mint_key, &reward_mint)),
             RewardsError::Unauthorized
         );
-        let reward_mint = a.reward_mint.key();
         let is_sol = reward_mint == NATIVE_MINT;
         if is_sol {
             require_keys_eq!(
@@ -1566,7 +1620,8 @@ pub struct AcceptAdmin<'info> {
 
 #[derive(Accounts)]
 pub struct InitDistributor<'info> {
-    /// Admin or root authority; pays rent.
+    /// Admin or root authority, or anyone for a deep-curve token on that quote (remaining
+    /// account: deep-curve `BondingCurve` of `mint`); pays rent.
     #[account(mut)]
     pub authority: Signer<'info>,
     #[account(seeds = [REWARDS_CONFIG_SEED], bump = config.bump)]
@@ -2020,6 +2075,54 @@ pub enum RewardsError {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The deep-curve `BondingCurve` this program reads by offset (docs/MULTI_QUOTE.md 2).
+    #[test]
+    fn bonding_curve_constants_match_deep_curve() {
+        let h = solana_sha256_hasher::hashv(&[b"account:BondingCurve"]).to_bytes();
+        assert_eq!(BONDING_CURVE_DISCRIMINATOR, h[..8]);
+        assert_eq!(BONDING_CURVE_SEED, b"curve");
+        assert_eq!(
+            (BONDING_CURVE_MINT_OFFSET, BONDING_CURVE_QUOTE_MINT_OFFSET, BONDING_CURVE_V4_SIZE),
+            (8, 196, 236)
+        );
+    }
+
+    /// `is_deep_curve_token` accepts only the canonical curve PDA of the mint, owned by
+    /// deep-curve, with the discriminator, the same mint, the v4 length and that quote.
+    #[test]
+    fn deep_curve_token_checks_owner_address_discriminator_mint_and_quote() {
+        let mint = Pubkey::new_from_array([7; 32]);
+        let quote = Pubkey::new_from_array([9; 32]);
+        let other = Pubkey::new_from_array([8; 32]);
+        let pda =
+            Pubkey::find_program_address(&[BONDING_CURVE_SEED, mint.as_ref()], &DEEP_CURVE_PROGRAM_ID).0;
+        let mut data = vec![0u8; 236];
+        data[..8].copy_from_slice(&BONDING_CURVE_DISCRIMINATOR);
+        data[8..40].copy_from_slice(mint.as_ref());
+        data[196..228].copy_from_slice(quote.as_ref());
+        let check = |key: Pubkey, owner: Pubkey, data: &mut Vec<u8>, m: &Pubkey, q: &Pubkey| {
+            let mut lamports = 1u64;
+            let info = AccountInfo::new(&key, false, false, &mut lamports, data, &owner, false);
+            is_deep_curve_token(&info, m, q)
+        };
+        let o = DEEP_CURVE_PROGRAM_ID;
+        assert!(check(pda, o, &mut data.clone(), &mint, &quote));
+        assert!(!check(pda, crate::ID, &mut data.clone(), &mint, &quote), "wrong owner");
+        assert!(!check(other, o, &mut data.clone(), &mint, &quote), "wrong address");
+        assert!(!check(pda, o, &mut data.clone(), &other, &quote), "other mint");
+        assert!(!check(pda, o, &mut data.clone(), &mint, &other), "other quote");
+        assert!(!check(pda, o, &mut data[..196].to_vec(), &mint, &quote), "SOL (v3) curve");
+        let mut bad = data.clone();
+        bad[0] ^= 1;
+        assert!(!check(pda, o, &mut bad, &mint, &quote), "discriminator");
+        let mut bad = data.clone();
+        bad[8] ^= 1;
+        assert!(!check(pda, o, &mut bad, &mint, &quote), "stored mint");
+        let mut sol = data.clone();
+        sol[196..228].fill(0);
+        assert!(!check(pda, o, &mut sol, &mint, &Pubkey::default()), "default quote");
+    }
 
     fn params(root_authority: Pubkey) -> RewardsConfigParams {
         RewardsConfigParams {

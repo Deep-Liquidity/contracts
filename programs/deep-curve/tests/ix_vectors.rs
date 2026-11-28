@@ -22,6 +22,10 @@ fn pk(s: &str) -> Pubkey {
 fn pda(seeds: &[&[u8]], program: &Pubkey) -> Pubkey {
     Pubkey::find_program_address(seeds, program).0
 }
+/// Anchor's `#[event_cpi]` authority: `["__event_authority"]` of the program.
+fn event_authority(program: &Pubkey) -> Pubkey {
+    pda(&[b"__event_authority"], program)
+}
 
 const ADMIN: u8 = 1;
 const MIGRATION: u8 = 2;
@@ -78,7 +82,7 @@ fn params() -> ConfigParams {
         // distinct values, so a swapped field order cannot pass
         sell_protocol_fee_bps: 80,
         max_reward_bps: 100,
-        reserved_bps: 90,
+        referral_share_bps: 90,
     }
 }
 
@@ -97,14 +101,65 @@ fn hex(b: &[u8]) -> String {
 }
 
 fn check(name: &str, expected_metas: Metas, expected_data: Vec<u8>) {
-    let v: Value = serde_json::from_str(VECTORS).unwrap();
-    let ix = &v["instructions"][name];
-    assert!(!ix.is_null(), "{name}: missing from fixtures");
-    assert_eq!(
-        ix["programId"],
-        deep_curve::ID.to_string(),
-        "{name}: program id"
+    check_in(deep_curve::ID, name, expected_metas, expected_data)
+}
+
+/// `metas` without the two `#[event_cpi]` accounts (the event authority then the program),
+/// wherever the pair sits: the account list of the programs deployed before the upgrade. The
+/// metas of a struct without `#[event_cpi]` come back unchanged.
+fn strip_event_cpi(metas: &Metas, program: &Pubkey) -> Metas {
+    let pair = [
+        (event_authority(program).to_string(), false, false),
+        (program.to_string(), false, false),
+    ];
+    let mut out = Vec::with_capacity(metas.len());
+    let mut i = 0;
+    while i < metas.len() {
+        if metas[i..].starts_with(&pair) {
+            i += 2;
+            continue;
+        }
+        out.push(metas[i].clone());
+        i += 1;
+    }
+    assert!(
+        out.len() == metas.len() || out.len() + 2 == metas.len(),
+        "the event-CPI pair must occur at most once"
     );
+    out
+}
+
+/// Both fixture shapes against the one Anchor account struct: `instructions_cpi` (the upgraded
+/// programs, with the `#[event_cpi]` accounts the struct carries) must equal `expected_metas`,
+/// and `instructions` (the account lists of the programs deployed before the upgrade, what the
+/// SDK builds by default) must equal the same metas without that pair.
+fn check_in(program: Pubkey, name: &str, expected_metas: Metas, expected_data: Vec<u8>) {
+    let v: Value = serde_json::from_str(VECTORS).unwrap();
+    check_shape(
+        &v["instructions_cpi"][name],
+        program,
+        &format!("{name} (cpi)"),
+        &expected_metas,
+        &expected_data,
+    );
+    check_shape(
+        &v["instructions"][name],
+        program,
+        &format!("{name} (legacy)"),
+        &strip_event_cpi(&expected_metas, &program),
+        &expected_data,
+    );
+}
+
+fn check_shape(
+    ix: &Value,
+    program: Pubkey,
+    name: &str,
+    expected_metas: &Metas,
+    expected_data: &[u8],
+) {
+    assert!(!ix.is_null(), "{name}: missing from fixtures");
+    assert_eq!(ix["programId"], program.to_string(), "{name}: program id");
     let got: Metas = ix["keys"]
         .as_array()
         .unwrap()
@@ -123,7 +178,7 @@ fn check(name: &str, expected_metas: Metas, expected_data: Vec<u8>) {
     }
     assert_eq!(
         ix["data"].as_str().unwrap(),
-        hex(&expected_data),
+        hex(expected_data),
         "{name}: data"
     );
 }
@@ -169,6 +224,8 @@ fn config_instructions() {
     check(
         "queue_config_update",
         metas(deep_curve::accounts::QueueConfigUpdate {
+            event_authority: event_authority(&deep_curve::ID),
+            program: deep_curve::ID,
             admin: k(ADMIN),
             config: config(),
             pending_config: pending,
@@ -179,6 +236,8 @@ fn config_instructions() {
     check(
         "apply_config_update",
         metas(deep_curve::accounts::ApplyConfigUpdate {
+            event_authority: event_authority(&deep_curve::ID),
+            program: deep_curve::ID,
             config: config(),
             pending_config: pending,
         }),
@@ -187,6 +246,8 @@ fn config_instructions() {
     check(
         "cancel_config_update",
         metas(deep_curve::accounts::CancelConfigUpdate {
+            event_authority: event_authority(&deep_curve::ID),
+            program: deep_curve::ID,
             admin: k(ADMIN),
             config: config(),
             pending_config: pending,
@@ -196,6 +257,8 @@ fn config_instructions() {
     check(
         "set_paused",
         metas(deep_curve::accounts::AdminOnly {
+            event_authority: event_authority(&deep_curve::ID),
+            program: deep_curve::ID,
             admin: k(ADMIN),
             config: config(),
         }),
@@ -204,6 +267,8 @@ fn config_instructions() {
     check(
         "propose_admin",
         metas(deep_curve::accounts::AdminOnly {
+            event_authority: event_authority(&deep_curve::ID),
+            program: deep_curve::ID,
             admin: k(ADMIN),
             config: config(),
         }),
@@ -215,6 +280,8 @@ fn config_instructions() {
     check(
         "accept_admin",
         metas(deep_curve::accounts::AcceptAdmin {
+            event_authority: event_authority(&deep_curve::ID),
+            program: deep_curve::ID,
             pending_admin: k(MIGRATION),
             config: config(),
         }),
@@ -227,6 +294,8 @@ fn fee_instructions() {
     check(
         "withdraw_protocol_fees",
         metas(deep_curve::accounts::WithdrawProtocolFees {
+            event_authority: event_authority(&deep_curve::ID),
+            program: deep_curve::ID,
             admin: k(ADMIN),
             config: config(),
             treasury: treasury(),
@@ -237,6 +306,8 @@ fn fee_instructions() {
     check(
         "claim_creator_fees",
         metas(deep_curve::accounts::ClaimCreatorFees {
+            event_authority: event_authority(&deep_curve::ID),
+            program: deep_curve::ID,
             creator: k(CREATOR),
             curve: curve(&k(MINT)),
         }),
@@ -250,6 +321,8 @@ fn sweep_and_migration_instructions() {
     check(
         "sweep_protocol_fees",
         metas(deep_curve::accounts::SweepProtocolFees {
+            event_authority: event_authority(&deep_curve::ID),
+            program: deep_curve::ID,
             curve: curve(&mint),
             fee_vault: fee_vault(),
         }),
@@ -261,6 +334,8 @@ fn sweep_and_migration_instructions() {
     check(
         "sweep_holder_fees",
         metas(deep_curve::accounts::SweepHolderFees {
+            event_authority: event_authority(&deep_curve::ID),
+            program: deep_curve::ID,
             curve: curve(&mint),
             holder_vault: deep_curve::holder_vault_address(&mint),
         }),
@@ -316,6 +391,8 @@ fn create_and_trade_instructions() {
         check(
             name,
             metas(deep_curve::accounts::CreateToken {
+                event_authority: event_authority(&deep_curve::ID),
+                program: deep_curve::ID,
                 creator: k(CREATOR),
                 config: config(),
                 mint,
@@ -341,6 +418,8 @@ fn create_and_trade_instructions() {
         );
     }
     let trade = || deep_curve::accounts::Trade {
+        event_authority: event_authority(&deep_curve::ID),
+        program: deep_curve::ID,
         user: k(USER),
         config: config(),
         mint,
@@ -395,6 +474,8 @@ fn graduate_metas(mint: Pubkey) -> Metas {
         (vault_of(&mint), vault_of(&wsol))
     };
     metas(deep_curve::accounts::Graduate {
+        event_authority: event_authority(&deep_curve::ID),
+        program: deep_curve::ID,
         config: config(),
         fee_vault: fee_vault(),
         mint,
@@ -590,6 +671,18 @@ fn compiled_in_constants_match_the_sdk() {
         .map(|k| k.as_str().unwrap().to_string())
         .collect();
     assert_eq!(never, sdk);
+    let never_for_mint: Vec<String> =
+        deep_curve::never_a_destination_for_mint(&deep_curve::ID, &k(MINT), &anchor_spl::token::ID)
+            .iter()
+            .map(|k| k.to_string())
+            .collect();
+    let sdk_for_mint: Vec<String> = c["neverADestinationForMint"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|k| k.as_str().unwrap().to_string())
+        .collect();
+    assert_eq!(never_for_mint, sdk_for_mint);
     // the distributor a Holder pool requires is deep-rewards' own PDA
     assert_eq!(
         deep_amm::deep_keys::DISTRIBUTOR_SEED,
@@ -668,6 +761,8 @@ fn splitter_instructions() {
     check(
         "initialize_splitter",
         metas(deep_curve::accounts::InitializeSplitter {
+            event_authority: event_authority(&deep_curve::ID),
+            program: deep_curve::ID,
             admin: k(ADMIN),
             config: config(),
             splitter,
@@ -686,6 +781,8 @@ fn splitter_instructions() {
     check(
         "queue_splitter_update",
         metas(deep_curve::accounts::QueueSplitterUpdate {
+            event_authority: event_authority(&deep_curve::ID),
+            program: deep_curve::ID,
             admin: k(ADMIN),
             config: config(),
             splitter,
@@ -700,6 +797,8 @@ fn splitter_instructions() {
     check(
         "apply_splitter_update",
         metas(deep_curve::accounts::ApplySplitterUpdate {
+            event_authority: event_authority(&deep_curve::ID),
+            program: deep_curve::ID,
             splitter,
             pending_splitter: pending,
         }),
@@ -708,6 +807,8 @@ fn splitter_instructions() {
     check(
         "cancel_splitter_update",
         metas(deep_curve::accounts::CancelSplitterUpdate {
+            event_authority: event_authority(&deep_curve::ID),
+            program: deep_curve::ID,
             admin: k(ADMIN),
             config: config(),
             pending_splitter: pending,
@@ -716,6 +817,8 @@ fn splitter_instructions() {
     );
     // distribute: the struct's accounts, then the destinations (writable, config order)
     let mut d = metas(deep_curve::accounts::Distribute {
+        event_authority: event_authority(&deep_curve::ID),
+        program: deep_curve::ID,
         payer: k(PAYER),
         splitter,
         fee_vault: vault,
@@ -734,9 +837,35 @@ fn splitter_instructions() {
         d,
         deep_curve::instruction::Distribute {}.data(),
     );
+    // distribute_token: the struct's accounts, then the destinations' ATAs for the mint
+    let ata = |owner: u8| get_associated_token_address(&k(owner), &k(MINT));
+    let mut d = metas(deep_curve::accounts::DistributeToken {
+        event_authority: event_authority(&deep_curve::ID),
+        program: deep_curve::ID,
+        payer: k(PAYER),
+        splitter,
+        mint: k(MINT),
+        quote_config: pda(&[deep_curve::QUOTE_CONFIG_SEED, k(MINT).as_ref()], &deep_curve::ID),
+        splitter_mint: pda(&[deep_curve::SPLITTER_MINT_SEED, k(MINT).as_ref()], &deep_curve::ID),
+        fee_vault: vault,
+        vault_token: get_associated_token_address(&vault, &k(MINT)),
+        // the stand-in builder wallet's ATA (the build-time key is not compared)
+        builder_token: ata(BUILDER),
+        token_program: anchor_spl::token::ID,
+        system_program: anchor_lang::system_program::ID,
+    });
+    d.push((ata(DEST1).to_string(), false, true));
+    d.push((ata(DEST2).to_string(), false, true));
+    check(
+        "distribute_token",
+        d,
+        deep_curve::instruction::DistributeToken {}.data(),
+    );
     check(
         "withdraw_vault_tokens",
         metas(deep_curve::accounts::WithdrawVaultTokens {
+            event_authority: event_authority(&deep_curve::ID),
+            program: deep_curve::ID,
             admin: k(ADMIN),
             config: config(),
             splitter,
@@ -745,6 +874,7 @@ fn splitter_instructions() {
             vault_token: get_associated_token_address(&vault, &k(MINT)),
             recipient_token: k(PAYER),
             token_program: anchor_spl::token::ID,
+            quote_config: pda(&[deep_curve::QUOTE_CONFIG_SEED, k(MINT).as_ref()], &deep_curve::ID),
         }),
         deep_curve::instruction::WithdrawVaultTokens { amount: 42 }.data(),
     );
@@ -809,4 +939,512 @@ fn fee_vault_address_is_pinned_and_matches_deep_amm_build_keys() {
     }
     assert_eq!(deep_curve::BUILDER_SPLIT_BPS, 1_000);
     assert_eq!(deep_amm::deep_keys::BUILDER_FUND_FEE_RATE, 0);
+}
+
+/// Referral share (docs/REFERRALS.md): the referral instructions of both programs, and a curve
+/// trade and a pool swap that name a referral (their extra accounts, writable, in order).
+#[test]
+fn referral_instructions() {
+    let referrer = k(PAYER);
+    let referral = pda(
+        &[deep_curve::REFERRAL_SEED, referrer.as_ref()],
+        &deep_curve::ID,
+    );
+    check(
+        "init_referral",
+        metas(deep_curve::accounts::InitReferral {
+            referrer,
+            referral,
+            system_program: anchor_lang::system_program::ID,
+        }),
+        deep_curve::instruction::InitReferral {}.data(),
+    );
+    check(
+        "set_referral_approved",
+        metas(deep_curve::accounts::SetReferralApproved {
+            event_authority: event_authority(&deep_curve::ID),
+            program: deep_curve::ID,
+            admin: k(ADMIN),
+            config: config(),
+            referral,
+        }),
+        deep_curve::instruction::SetReferralApproved {
+            referrer,
+            approved: true,
+        }
+        .data(),
+    );
+    check(
+        "claim_referral",
+        metas(deep_curve::accounts::ClaimReferral {
+            event_authority: event_authority(&deep_curve::ID),
+            program: deep_curve::ID,
+            referrer,
+            referral,
+        }),
+        deep_curve::instruction::ClaimReferral {}.data(),
+    );
+    check(
+        "close_referral",
+        metas(deep_curve::accounts::CloseReferral { referrer, referral }),
+        deep_curve::instruction::CloseReferral {}.data(),
+    );
+    let mint = k(MINT);
+    let mut trade = metas(deep_curve::accounts::Trade {
+        event_authority: event_authority(&deep_curve::ID),
+        program: deep_curve::ID,
+        user: k(USER),
+        config: config(),
+        mint,
+        curve: curve(&mint),
+        vault: anchor_spl::associated_token::get_associated_token_address(&curve(&mint), &mint),
+        user_token: anchor_spl::associated_token::get_associated_token_address(&k(USER), &mint),
+        token_program: anchor_spl::token::ID,
+        associated_token_program: anchor_spl::associated_token::ID,
+        system_program: anchor_lang::system_program::ID,
+    });
+    trade.push((referral.to_string(), false, true));
+    check(
+        "buy_with_referrer",
+        trade,
+        deep_curve::instruction::Buy {
+            sol_in: 1_000_000_000,
+            min_tokens_out: 123,
+            deadline: 1_700_000_000,
+        }
+        .data(),
+    );
+
+    let wsol: Pubkey = Pubkey::from_str_const("So11111111111111111111111111111111111111112");
+    let vault = pda(
+        &[b"referral", referrer.as_ref(), wsol.as_ref()],
+        &deep_amm::ID,
+    );
+    let token = pda(&[b"referral_token", vault.as_ref()], &deep_amm::ID);
+    check_in(
+        deep_amm::ID,
+        "init_referral_vault",
+        metas(deep_amm::accounts::InitReferralVault {
+            referrer,
+            mint: wsol,
+            referral_vault: vault,
+            referral_token: token,
+            token_program: anchor_spl::token::ID,
+            system_program: anchor_lang::system_program::ID,
+        }),
+        deep_amm::instruction::InitReferralVault {}.data(),
+    );
+    check_in(
+        deep_amm::ID,
+        "claim_referral_vault",
+        metas(deep_amm::accounts::ClaimReferralVault {
+            event_authority: event_authority(&deep_amm::ID),
+            program: deep_amm::ID,
+            referrer,
+            referral_vault: vault,
+            token_account: token,
+            mint: wsol,
+            destination: k(USER),
+            token_program: anchor_spl::token::ID,
+        }),
+        deep_amm::instruction::ClaimReferralVault {}.data(),
+    );
+    check_in(
+        deep_amm::ID,
+        "close_referral_vault",
+        metas(deep_amm::accounts::CloseReferralVault {
+            event_authority: event_authority(&deep_amm::ID),
+            program: deep_amm::ID,
+            referrer,
+            referral_vault: vault,
+            token_account: token,
+            mint: wsol,
+            destination: k(USER),
+            token_program: anchor_spl::token::ID,
+        }),
+        deep_amm::instruction::CloseReferralVault {}.data(),
+    );
+}
+
+// ───────────── multi-quote (src/quote.rs) ─────────────
+
+const QUOTE_MINT: u8 = 13;
+const ROUTE_POOL: u8 = 14;
+
+/// The new instructions exist only in the upgraded program, so the SDK always includes their
+/// event-CPI accounts: both fixture shapes must equal the full Anchor metas.
+fn check_new(name: &str, expected_metas: Metas, expected_data: Vec<u8>) {
+    let v: Value = serde_json::from_str(VECTORS).unwrap();
+    for shape in ["instructions_cpi", "instructions"] {
+        check_shape(
+            &v[shape][name],
+            deep_curve::ID,
+            &format!("{name} ({shape})"),
+            &expected_metas,
+            &expected_data,
+        );
+    }
+}
+
+fn quote_params() -> deep_curve::QuoteConfigParams {
+    deep_curve::QuoteConfigParams {
+        launches_enabled: true,
+        initial_virtual_quote: 45_000_000_000,
+        sol_route_pool: k(ROUTE_POOL),
+        max_rent_slippage_bps: 1_000,
+        issuer_controlled_ok: 1,
+    }
+}
+
+#[test]
+fn quote_config_instructions() {
+    let q = k(QUOTE_MINT);
+    let qc = pda(&[deep_curve::QUOTE_CONFIG_SEED, q.as_ref()], &deep_curve::ID);
+    let pending = pda(
+        &[deep_curve::PENDING_QUOTE_CONFIG_SEED, q.as_ref()],
+        &deep_curve::ID,
+    );
+    let ea = event_authority(&deep_curve::ID);
+    check_new(
+        "create_quote_config",
+        metas(deep_curve::accounts::CreateQuoteConfig {
+            event_authority: ea,
+            program: deep_curve::ID,
+            admin: k(ADMIN),
+            config: config(),
+            quote_mint: q,
+            quote_config: qc,
+            sol_route_pool: k(ROUTE_POOL),
+            system_program: anchor_lang::system_program::ID,
+        }),
+        deep_curve::instruction::CreateQuoteConfig {
+            params: quote_params(),
+        }
+        .data(),
+    );
+    check_new(
+        "queue_quote_config_update",
+        metas(deep_curve::accounts::QueueQuoteConfigUpdate {
+            event_authority: ea,
+            program: deep_curve::ID,
+            admin: k(ADMIN),
+            config: config(),
+            quote_mint: q,
+            quote_config: qc,
+            pending,
+            sol_route_pool: k(ROUTE_POOL),
+            system_program: anchor_lang::system_program::ID,
+        }),
+        deep_curve::instruction::QueueQuoteConfigUpdate {
+            params: quote_params(),
+        }
+        .data(),
+    );
+    check_new(
+        "apply_quote_config_update",
+        metas(deep_curve::accounts::ApplyQuoteConfigUpdate {
+            event_authority: ea,
+            program: deep_curve::ID,
+            config: config(),
+            quote_mint: q,
+            quote_config: qc,
+            pending,
+            sol_route_pool: k(ROUTE_POOL),
+        }),
+        deep_curve::instruction::ApplyQuoteConfigUpdate {}.data(),
+    );
+    check_new(
+        "cancel_quote_config_update",
+        metas(deep_curve::accounts::CancelQuoteConfigUpdate {
+            event_authority: ea,
+            program: deep_curve::ID,
+            admin: k(ADMIN),
+            config: config(),
+            pending,
+        }),
+        deep_curve::instruction::CancelQuoteConfigUpdate {}.data(),
+    );
+}
+
+#[test]
+fn quote_curve_instructions() {
+    let q = k(QUOTE_MINT);
+    let mint = k(MINT);
+    let c = curve(&mint);
+    let ea = event_authority(&deep_curve::ID);
+    let qv = get_associated_token_address(&c, &q);
+    let tp = anchor_spl::token::ID;
+    let quote_config = pda(&[deep_curve::QUOTE_CONFIG_SEED, q.as_ref()], &deep_curve::ID);
+    let metadata = pda(
+        &[b"metadata", metadata_program().as_ref(), mint.as_ref()],
+        &metadata_program(),
+    );
+    check_new(
+        "create_token_v2",
+        metas(deep_curve::accounts::CreateTokenV2 {
+            event_authority: ea,
+            program: deep_curve::ID,
+            creator: k(CREATOR),
+            config: config(),
+            quote_config,
+            quote_mint: q,
+            mint,
+            curve: c,
+            vault: get_associated_token_address(&c, &mint),
+            quote_vault: qv,
+            metadata,
+            price_update: deep_curve::pyth::SOL_USD_PRICE_UPDATE,
+            fee_vault: fee_vault(),
+            token_program: tp,
+            quote_token_program: tp,
+            associated_token_program: anchor_spl::associated_token::ID,
+            token_metadata_program: metadata_program(),
+            system_program: anchor_lang::system_program::ID,
+            rent: rent(),
+        }),
+        deep_curve::instruction::CreateTokenV2 {
+            name: "Hadal".into(),
+            symbol: "HADAL".into(),
+            uri: "https://x/m.json".into(),
+            reward_model: deep_curve::math::REWARD_MODEL_HOLDER,
+            reward_bps: 250,
+            max_launch_fee_lamports: 25_000_000,
+        }
+        .data(),
+    );
+    let trade = || {
+        metas(deep_curve::accounts::TradeV2 {
+            event_authority: ea,
+            program: deep_curve::ID,
+            user: k(USER),
+            config: config(),
+            mint,
+            curve: c,
+            vault: get_associated_token_address(&c, &mint),
+            user_token: get_associated_token_address(&k(USER), &mint),
+            quote_mint: q,
+            quote_vault: qv,
+            user_quote: get_associated_token_address(&k(USER), &q),
+            token_program: tp,
+            quote_token_program: tp,
+            associated_token_program: anchor_spl::associated_token::ID,
+            system_program: anchor_lang::system_program::ID,
+        })
+    };
+    let buy = deep_curve::instruction::BuyV2 {
+        quote_in: 1_000_000_000,
+        min_tokens_out: 123,
+        deadline: 1_700_000_000,
+    }
+    .data();
+    check_new("buy_v2", trade(), buy.clone());
+    check_new(
+        "sell_v2",
+        trade(),
+        deep_curve::instruction::SellV2 {
+            tokens_in: 1_000_000_000,
+            min_quote_out: 123,
+            deadline: 1_700_000_000,
+        }
+        .data(),
+    );
+    // with a referrer: its Referral account, then its quote vault, both writable
+    let referrer = k(PAYER);
+    let rqa = deep_curve::referral_quote_authority(&referrer).0;
+    let mut with_ref = trade();
+    with_ref.push((
+        pda(&[deep_curve::REFERRAL_SEED, referrer.as_ref()], &deep_curve::ID).to_string(),
+        false,
+        true,
+    ));
+    with_ref.push((
+        get_associated_token_address(&rqa, &q).to_string(),
+        false,
+        true,
+    ));
+    check_new("buy_v2_with_referrer", with_ref, buy);
+    check_new(
+        "claim_creator_fees_v2",
+        metas(deep_curve::accounts::ClaimCreatorFeesV2 {
+            event_authority: ea,
+            program: deep_curve::ID,
+            creator: k(CREATOR),
+            curve: c,
+            quote_mint: q,
+            quote_vault: qv,
+            creator_quote: get_associated_token_address(&k(CREATOR), &q),
+            quote_token_program: tp,
+        }),
+        deep_curve::instruction::ClaimCreatorFeesV2 {}.data(),
+    );
+    check_new(
+        "sweep_protocol_fees_v2",
+        metas(deep_curve::accounts::SweepProtocolFeesV2 {
+            event_authority: ea,
+            program: deep_curve::ID,
+            curve: c,
+            quote_mint: q,
+            quote_vault: qv,
+            fee_vault: fee_vault(),
+            fee_vault_quote: get_associated_token_address(&fee_vault(), &q),
+            quote_token_program: tp,
+        }),
+        deep_curve::instruction::SweepProtocolFeesV2 {}.data(),
+    );
+    check_new(
+        "sweep_quote_excess",
+        metas(deep_curve::accounts::SweepQuoteExcess {
+            event_authority: ea,
+            program: deep_curve::ID,
+            curve: c,
+            quote_mint: q,
+            quote_vault: qv,
+            fee_vault: fee_vault(),
+            fee_vault_quote: get_associated_token_address(&fee_vault(), &q),
+            quote_token_program: tp,
+        }),
+        deep_curve::instruction::SweepQuoteExcess {}.data(),
+    );
+    let hv = deep_curve::holder_vault_address(&mint);
+    check_new(
+        "sweep_holder_fees_v2",
+        metas(deep_curve::accounts::SweepHolderFeesV2 {
+            event_authority: ea,
+            program: deep_curve::ID,
+            curve: c,
+            quote_mint: q,
+            quote_vault: qv,
+            holder_vault: hv,
+            distributor: deep_curve::distributor_address(&mint, &q),
+            holder_vault_quote: get_associated_token_address(&hv, &q),
+            quote_token_program: tp,
+        }),
+        deep_curve::instruction::SweepHolderFeesV2 {}.data(),
+    );
+    check_new(
+        "init_referral_quote_vault",
+        metas(deep_curve::accounts::InitReferralQuoteVault {
+            referrer,
+            referral_quote_authority: rqa,
+            quote_config,
+            quote_mint: q,
+            referral_quote_vault: get_associated_token_address(&rqa, &q),
+            quote_token_program: tp,
+            associated_token_program: anchor_spl::associated_token::ID,
+            system_program: anchor_lang::system_program::ID,
+        }),
+        deep_curve::instruction::InitReferralQuoteVault {}.data(),
+    );
+    check_new(
+        "claim_referral_quote",
+        metas(deep_curve::accounts::ClaimReferralQuote {
+            event_authority: ea,
+            program: deep_curve::ID,
+            referrer,
+            referral_quote_authority: rqa,
+            quote_mint: q,
+            referral_quote_vault: get_associated_token_address(&rqa, &q),
+            referrer_quote: get_associated_token_address(&referrer, &q),
+            quote_token_program: tp,
+        }),
+        deep_curve::instruction::ClaimReferralQuote { close: true }.data(),
+    );
+    let gr = deep_curve::grad_rent_address(&mint);
+    check_new(
+        "fund_graduation",
+        metas(deep_curve::accounts::FundGraduation {
+            event_authority: ea,
+            program: deep_curve::ID,
+            payer: k(PAYER),
+            curve: c,
+            quote_config,
+            quote_mint: q,
+            quote_vault: qv,
+            grad_rent: gr,
+            grad_rent_wsol: get_associated_token_address(&gr, &native_mint()),
+            wsol_mint: native_mint(),
+            route_pool: k(ROUTE_POOL),
+            route_amm_config: k(15),
+            amm_authority: pda(&[raydium::AUTH_SEED], &deep_amm::ID),
+            route_quote_vault: k(16),
+            route_wsol_vault: k(17),
+            route_observation: k(18),
+            amm_event_authority: event_authority(&deep_amm::ID),
+            cp_swap_program: deep_amm::ID,
+            token_program: tp,
+            quote_token_program: tp,
+            associated_token_program: anchor_spl::associated_token::ID,
+            system_program: anchor_lang::system_program::ID,
+        }),
+        deep_curve::instruction::FundGraduation {}.data(),
+    );
+    check_new(
+        "sweep_grad_rent",
+        metas(deep_curve::accounts::SweepGradRent {
+            event_authority: ea,
+            program: deep_curve::ID,
+            curve: c,
+            grad_rent: gr,
+            fee_vault: fee_vault(),
+            system_program: anchor_lang::system_program::ID,
+        }),
+        deep_curve::instruction::SweepGradRent {}.data(),
+    );
+    let pc = pda(&[deep_curve::POOL_CREATOR_SEED], &deep_curve::ID);
+    let pool = pda(&[deep_curve::RAYDIUM_POOL_SEED, mint.as_ref()], &deep_curve::ID);
+    let lp = pda(&[raydium::POOL_LP_MINT_SEED, pool.as_ref()], &deep_amm::ID);
+    let (m0, m1) = if q < mint { (q, mint) } else { (mint, q) };
+    let vault_of = |m: &Pubkey| {
+        pda(
+            &[raydium::POOL_VAULT_SEED, pool.as_ref(), m.as_ref()],
+            &deep_amm::ID,
+        )
+    };
+    for (name, recipient, extra) in [
+        ("graduate_v2", k(CREATOR), None),
+        (
+            "graduate_v2_holder",
+            hv,
+            Some(deep_curve::distributor_address(&mint, &q)),
+        ),
+    ] {
+        let mut m = metas(deep_curve::accounts::GraduateV2 {
+            event_authority: ea,
+            program: deep_curve::ID,
+            config: config(),
+            fee_vault: fee_vault(),
+            fee_vault_quote: get_associated_token_address(&fee_vault(), &q),
+            mint,
+            curve: c,
+            vault: get_associated_token_address(&c, &mint),
+            quote_mint: q,
+            quote_vault: qv,
+            reward_recipient: recipient,
+            pool_creator: pc,
+            grad_rent: gr,
+            creator_token: get_associated_token_address(&pc, &mint),
+            creator_quote: get_associated_token_address(&pc, &q),
+            pool_state: pool,
+            amm: deep_curve::accounts::GraduateAmmAccounts {
+                amm_config: k(AMM_CONFIG),
+                permission: pda(&[raydium::PERMISSION_SEED, pc.as_ref()], &deep_amm::ID),
+                raydium_authority: pda(&[raydium::AUTH_SEED], &deep_amm::ID),
+                lp_mint: lp,
+                token_0_vault: vault_of(&m0),
+                token_1_vault: vault_of(&m1),
+                create_pool_fee: k(AMM_FEE_RECEIVER),
+                observation_state: pda(&[raydium::OBSERVATION_SEED, pool.as_ref()], &deep_amm::ID),
+                creator_lp_token: get_associated_token_address(&pc, &lp),
+                cp_swap_program: deep_amm::ID,
+            },
+            token_program: tp,
+            quote_token_program: tp,
+            associated_token_program: anchor_spl::associated_token::ID,
+            system_program: anchor_lang::system_program::ID,
+        });
+        if let Some(d) = extra {
+            m.push((d.to_string(), false, false));
+        }
+        check_new(name, m, deep_curve::instruction::GraduateV2 {}.data());
+    }
 }

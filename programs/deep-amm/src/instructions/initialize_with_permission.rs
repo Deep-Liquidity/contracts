@@ -194,8 +194,8 @@ pub struct InitializeWithPermission<'info> {
     // pub support_mint1_associated: Account<'info, SupportMintAssociated>,
 }
 
-pub fn initialize_with_permission(
-    ctx: Context<InitializeWithPermission>,
+pub fn initialize_with_permission<'info>(
+    ctx: Context<'info, InitializeWithPermission<'info>>,
     init_amount_0: u64,
     init_amount_1: u64,
     open_time: u64,
@@ -229,8 +229,8 @@ pub fn initialize_with_permission(
 /// * the `creator` account is recorded as `pool_creator`, the only possible recipient of the
 ///   pool's reward fees: the token's creator (Creator), the token's deep-rewards holder vault
 ///   (Holder). A Standard pool never accrues a reward.
-pub fn initialize_with_permission_v1(
-    ctx: Context<InitializeWithPermission>,
+pub fn initialize_with_permission_v1<'info>(
+    ctx: Context<'info, InitializeWithPermission<'info>>,
     init_amount_0: u64,
     init_amount_1: u64,
     open_time: u64,
@@ -322,8 +322,8 @@ fn check_permission(payer: &Pubkey, permission: &AccountInfo) -> Result<()> {
 /// the permission check above, the graduation payer's exemption from `disable_create_pool`,
 /// the capped create-pool fee, and the last step: with `v1 = Some((reward_model,
 /// reward_rate))` the new pool is turned into a V1 pool.
-fn initialize_pool_with_permission(
-    ctx: Context<InitializeWithPermission>,
+fn initialize_pool_with_permission<'info>(
+    ctx: Context<'info, InitializeWithPermission<'info>>,
     init_amount_0: u64,
     init_amount_1: u64,
     open_time: u64,
@@ -412,6 +412,7 @@ fn initialize_pool_with_permission(
         ctx.accounts.token_0_program.to_account_info(),
         init_amount_0,
         ctx.accounts.token_0_mint.decimals,
+        ctx.remaining_accounts,
     )?;
 
     transfer_from_user_to_pool_vault(
@@ -422,6 +423,7 @@ fn initialize_pool_with_permission(
         ctx.accounts.token_1_program.to_account_info(),
         init_amount_1,
         ctx.accounts.token_1_mint.decimals,
+        ctx.remaining_accounts,
     )?;
 
     let token_0_vault =
@@ -471,8 +473,17 @@ fn initialize_pool_with_permission(
 
     // Charge the fee to create a pool
     // DEEP (F2/F4): never more than the hard cap, whatever the config holds.
-    let create_pool_fee =
-        crate::deep_keys::create_pool_fee_to_charge(ctx.accounts.amm_config.create_pool_fee);
+    // Multi-quote curves: waived for the graduation of a token-quoted curve only (no WSOL
+    // side, deep-curve's graduation payer); see `deep_keys::create_pool_fee_waived`.
+    let create_pool_fee = if crate::deep_keys::create_pool_fee_waived(
+        ctx.accounts.payer.key,
+        &ctx.accounts.token_0_mint.key(),
+        &ctx.accounts.token_1_mint.key(),
+    ) {
+        0
+    } else {
+        crate::deep_keys::create_pool_fee_to_charge(ctx.accounts.amm_config.create_pool_fee)
+    };
     if create_pool_fee != 0 {
         invoke(
             &system_instruction::transfer(
@@ -519,4 +530,24 @@ fn initialize_pool_with_permission(
     }
 
     Ok(())
+}
+
+#[cfg(test)]
+mod create_pool_fee_waiver_test {
+    use super::*;
+    use crate::deep_keys::{create_pool_fee_waived, GRADUATION_PAYER};
+
+    /// Waived only for the graduation payer on a pair without WSOL (a token-quoted curve's
+    /// graduation). A SOL graduation and every other payer pay.
+    #[test]
+    fn waived_only_for_a_graduation_without_wsol() {
+        let wsol = spl_token::native_mint::ID;
+        let (a, b) = (Pubkey::new_from_array([1; 32]), Pubkey::new_from_array([2; 32]));
+        let other = Pubkey::new_from_array([3; 32]);
+        assert!(create_pool_fee_waived(&GRADUATION_PAYER, &a, &b));
+        assert!(!create_pool_fee_waived(&GRADUATION_PAYER, &wsol, &a));
+        assert!(!create_pool_fee_waived(&GRADUATION_PAYER, &a, &wsol));
+        assert!(!create_pool_fee_waived(&other, &a, &b));
+        assert!(!create_pool_fee_waived(&other, &wsol, &a));
+    }
 }

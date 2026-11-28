@@ -8,6 +8,93 @@
   },
   "instructions": [
     {
+      "name": "claim_referral_vault",
+      "docs": [
+        "DEEP: the referrer moves everything in its referral token account to an account of",
+        "its choice."
+      ],
+      "discriminator": [
+        144,
+        1,
+        146,
+        10,
+        190,
+        85,
+        219,
+        114
+      ],
+      "accounts": [
+        {
+          "name": "referrer",
+          "signer": true,
+          "relations": [
+            "referral_vault"
+          ]
+        },
+        {
+          "name": "referral_vault",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  114,
+                  101,
+                  102,
+                  101,
+                  114,
+                  114,
+                  97,
+                  108
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "referrer"
+              },
+              {
+                "kind": "account",
+                "path": "referral_vault.mint",
+                "account": "ReferralVault"
+              }
+            ]
+          }
+        },
+        {
+          "name": "token_account",
+          "writable": true,
+          "relations": [
+            "referral_vault"
+          ]
+        },
+        {
+          "name": "mint",
+          "relations": [
+            "referral_vault"
+          ]
+        },
+        {
+          "name": "destination",
+          "docs": [
+            "Any token account of the mint; the referrer chooses where its share goes."
+          ],
+          "writable": true
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        },
+        {
+          "name": "event_authority"
+        },
+        {
+          "name": "program"
+        }
+      ],
+      "args": []
+    },
+    {
       "name": "close_creator_fee_share",
       "docs": [
         "Close a custom creator fee share account, the creator fee split falls back to the",
@@ -19,7 +106,16 @@
         "* `ctx`- The context of accounts",
         ""
       ],
-      "discriminator": [74, 166, 82, 58, 13, 215, 255, 66],
+      "discriminator": [
+        74,
+        166,
+        82,
+        58,
+        13,
+        215,
+        255,
+        66
+      ],
       "accounts": [
         {
           "name": "owner",
@@ -31,7 +127,9 @@
         },
         {
           "name": "amm_config",
-          "docs": ["The amm config the custom share rate applies to"]
+          "docs": [
+            "The amm config the custom share rate applies to"
+          ]
         },
         {
           "name": "creator_fee_share",
@@ -45,7 +143,23 @@
               {
                 "kind": "const",
                 "value": [
-                  99, 114, 101, 97, 116, 111, 114, 95, 102, 101, 101, 95, 115, 104, 97, 114, 101
+                  99,
+                  114,
+                  101,
+                  97,
+                  116,
+                  111,
+                  114,
+                  95,
+                  102,
+                  101,
+                  101,
+                  95,
+                  115,
+                  104,
+                  97,
+                  114,
+                  101
                 ]
               },
               {
@@ -76,7 +190,16 @@
         "* `ctx`- The context of accounts",
         ""
       ],
-      "discriminator": [156, 84, 32, 118, 69, 135, 70, 123],
+      "discriminator": [
+        156,
+        84,
+        32,
+        118,
+        69,
+        135,
+        70,
+        123
+      ],
       "accounts": [
         {
           "name": "owner",
@@ -85,7 +208,9 @@
         },
         {
           "name": "permission_authority",
-          "docs": ["whose permission is permanent."]
+          "docs": [
+            "whose permission is permanent."
+          ]
         },
         {
           "name": "permission",
@@ -97,7 +222,18 @@
             "seeds": [
               {
                 "kind": "const",
-                "value": [112, 101, 114, 109, 105, 115, 115, 105, 111, 110]
+                "value": [
+                  112,
+                  101,
+                  114,
+                  109,
+                  105,
+                  115,
+                  115,
+                  105,
+                  111,
+                  110
+                ]
               },
               {
                 "kind": "account",
@@ -114,31 +250,146 @@
       "args": []
     },
     {
-      "name": "close_support_mint_associated",
+      "name": "close_referral_vault",
       "docs": [
-        "Close support token22 mint account which can create pool and send rewards while ignoring unsupported extensions."
+        "DEEP: the referrer takes what is left and closes its referral vault (every rent back)."
       ],
-      "discriminator": [96, 136, 183, 99, 72, 152, 54, 131],
+      "discriminator": [
+        13,
+        51,
+        91,
+        239,
+        45,
+        28,
+        92,
+        5
+      ],
       "accounts": [
         {
-          "name": "owner",
-          "docs": ["Address to be set as protocol owner."],
+          "name": "referrer",
           "writable": true,
-          "signer": true
+          "signer": true,
+          "relations": [
+            "referral_vault"
+          ]
         },
         {
-          "name": "token_mint",
-          "docs": ["Support token mint"]
-        },
-        {
-          "name": "support_mint_associated",
-          "docs": ["Initialize support mint state account to store support mint address and bump."],
+          "name": "referral_vault",
           "writable": true,
           "pda": {
             "seeds": [
               {
                 "kind": "const",
-                "value": [115, 117, 112, 112, 111, 114, 116, 95, 109, 105, 110, 116]
+                "value": [
+                  114,
+                  101,
+                  102,
+                  101,
+                  114,
+                  114,
+                  97,
+                  108
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "referrer"
+              },
+              {
+                "kind": "account",
+                "path": "referral_vault.mint",
+                "account": "ReferralVault"
+              }
+            ]
+          }
+        },
+        {
+          "name": "token_account",
+          "writable": true,
+          "relations": [
+            "referral_vault"
+          ]
+        },
+        {
+          "name": "mint",
+          "relations": [
+            "referral_vault"
+          ]
+        },
+        {
+          "name": "destination",
+          "docs": [
+            "Receives whatever is still unclaimed before the token account closes."
+          ],
+          "writable": true
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        },
+        {
+          "name": "event_authority"
+        },
+        {
+          "name": "program"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "close_support_mint_associated",
+      "docs": [
+        "Close support token22 mint account which can create pool and send rewards while ignoring unsupported extensions."
+      ],
+      "discriminator": [
+        96,
+        136,
+        183,
+        99,
+        72,
+        152,
+        54,
+        131
+      ],
+      "accounts": [
+        {
+          "name": "owner",
+          "docs": [
+            "Address to be set as protocol owner."
+          ],
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "token_mint",
+          "docs": [
+            "Support token mint"
+          ]
+        },
+        {
+          "name": "support_mint_associated",
+          "docs": [
+            "Initialize support mint state account to store support mint address and bump."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  115,
+                  117,
+                  112,
+                  112,
+                  111,
+                  114,
+                  116,
+                  95,
+                  109,
+                  105,
+                  110,
+                  116
+                ]
               },
               {
                 "kind": "account",
@@ -164,11 +415,22 @@
         "* `ctx` - The context of accounts",
         ""
       ],
-      "discriminator": [20, 22, 86, 123, 198, 28, 219, 132],
+      "discriminator": [
+        20,
+        22,
+        86,
+        123,
+        198,
+        28,
+        219,
+        132
+      ],
       "accounts": [
         {
           "name": "creator",
-          "docs": ["Only pool creator can collect fee"],
+          "docs": [
+            "Only pool creator can collect fee"
+          ],
           "writable": true,
           "signer": true
         },
@@ -179,8 +441,33 @@
               {
                 "kind": "const",
                 "value": [
-                  118, 97, 117, 108, 116, 95, 97, 110, 100, 95, 108, 112, 95, 109, 105, 110, 116,
-                  95, 97, 117, 116, 104, 95, 115, 101, 101, 100
+                  118,
+                  97,
+                  117,
+                  108,
+                  116,
+                  95,
+                  97,
+                  110,
+                  100,
+                  95,
+                  108,
+                  112,
+                  95,
+                  109,
+                  105,
+                  110,
+                  116,
+                  95,
+                  97,
+                  117,
+                  116,
+                  104,
+                  95,
+                  115,
+                  101,
+                  101,
+                  100
                 ]
               }
             ]
@@ -188,34 +475,48 @@
         },
         {
           "name": "pool_state",
-          "docs": ["Pool state stores accumulated protocol fee amount"],
+          "docs": [
+            "Pool state stores accumulated protocol fee amount"
+          ],
           "writable": true
         },
         {
           "name": "amm_config",
-          "docs": ["Amm config account stores fund_owner"]
+          "docs": [
+            "Amm config account stores fund_owner"
+          ]
         },
         {
           "name": "token_0_vault",
-          "docs": ["The address that holds pool tokens for token_0"],
+          "docs": [
+            "The address that holds pool tokens for token_0"
+          ],
           "writable": true
         },
         {
           "name": "token_1_vault",
-          "docs": ["The address that holds pool tokens for token_1"],
+          "docs": [
+            "The address that holds pool tokens for token_1"
+          ],
           "writable": true
         },
         {
           "name": "vault_0_mint",
-          "docs": ["The mint of token_0 vault"]
+          "docs": [
+            "The mint of token_0 vault"
+          ]
         },
         {
           "name": "vault_1_mint",
-          "docs": ["The mint of token_1 vault"]
+          "docs": [
+            "The mint of token_1 vault"
+          ]
         },
         {
           "name": "creator_token_0",
-          "docs": ["The address that receives the collected token_0 fund fees"],
+          "docs": [
+            "The address that receives the collected token_0 fund fees"
+          ],
           "writable": true,
           "pda": {
             "seeds": [
@@ -235,15 +536,47 @@
             "program": {
               "kind": "const",
               "value": [
-                140, 151, 37, 143, 78, 36, 137, 241, 187, 61, 16, 41, 20, 142, 13, 131, 11, 90, 19,
-                153, 218, 255, 16, 132, 4, 142, 123, 216, 219, 233, 248, 89
+                140,
+                151,
+                37,
+                143,
+                78,
+                36,
+                137,
+                241,
+                187,
+                61,
+                16,
+                41,
+                20,
+                142,
+                13,
+                131,
+                11,
+                90,
+                19,
+                153,
+                218,
+                255,
+                16,
+                132,
+                4,
+                142,
+                123,
+                216,
+                219,
+                233,
+                248,
+                89
               ]
             }
           }
         },
         {
           "name": "creator_token_1",
-          "docs": ["The address that receives the collected token_1 fund fees"],
+          "docs": [
+            "The address that receives the collected token_1 fund fees"
+          ],
           "writable": true,
           "pda": {
             "seeds": [
@@ -263,28 +596,66 @@
             "program": {
               "kind": "const",
               "value": [
-                140, 151, 37, 143, 78, 36, 137, 241, 187, 61, 16, 41, 20, 142, 13, 131, 11, 90, 19,
-                153, 218, 255, 16, 132, 4, 142, 123, 216, 219, 233, 248, 89
+                140,
+                151,
+                37,
+                143,
+                78,
+                36,
+                137,
+                241,
+                187,
+                61,
+                16,
+                41,
+                20,
+                142,
+                13,
+                131,
+                11,
+                90,
+                19,
+                153,
+                218,
+                255,
+                16,
+                132,
+                4,
+                142,
+                123,
+                216,
+                219,
+                233,
+                248,
+                89
               ]
             }
           }
         },
         {
           "name": "token_0_program",
-          "docs": ["Spl token program or token program 2022"]
+          "docs": [
+            "Spl token program or token program 2022"
+          ]
         },
         {
           "name": "token_1_program",
-          "docs": ["Spl token program or token program 2022"]
+          "docs": [
+            "Spl token program or token program 2022"
+          ]
         },
         {
           "name": "associated_token_program",
-          "docs": ["Program to create an ATA for receiving position NFT"],
+          "docs": [
+            "Program to create an ATA for receiving position NFT"
+          ],
           "address": "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"
         },
         {
           "name": "system_program",
-          "docs": ["To create a new program account"],
+          "docs": [
+            "To create a new program account"
+          ],
           "address": "11111111111111111111111111111111"
         },
         {
@@ -298,7 +669,23 @@
               {
                 "kind": "const",
                 "value": [
-                  99, 114, 101, 97, 116, 111, 114, 95, 102, 101, 101, 95, 115, 104, 97, 114, 101
+                  99,
+                  114,
+                  101,
+                  97,
+                  116,
+                  111,
+                  114,
+                  95,
+                  102,
+                  101,
+                  101,
+                  95,
+                  115,
+                  104,
+                  97,
+                  114,
+                  101
                 ]
               },
               {
@@ -326,7 +713,16 @@
         "* `ctx` - The context of accounts",
         ""
       ],
-      "discriminator": [202, 202, 34, 83, 226, 122, 145, 229],
+      "discriminator": [
+        202,
+        202,
+        34,
+        83,
+        226,
+        122,
+        145,
+        229
+      ],
       "accounts": [
         {
           "name": "payer",
@@ -339,7 +735,9 @@
         },
         {
           "name": "creator",
-          "docs": ["The pool creator that receives the collected creator fees"]
+          "docs": [
+            "The pool creator that receives the collected creator fees"
+          ]
         },
         {
           "name": "authority",
@@ -348,8 +746,33 @@
               {
                 "kind": "const",
                 "value": [
-                  118, 97, 117, 108, 116, 95, 97, 110, 100, 95, 108, 112, 95, 109, 105, 110, 116,
-                  95, 97, 117, 116, 104, 95, 115, 101, 101, 100
+                  118,
+                  97,
+                  117,
+                  108,
+                  116,
+                  95,
+                  97,
+                  110,
+                  100,
+                  95,
+                  108,
+                  112,
+                  95,
+                  109,
+                  105,
+                  110,
+                  116,
+                  95,
+                  97,
+                  117,
+                  116,
+                  104,
+                  95,
+                  115,
+                  101,
+                  101,
+                  100
                 ]
               }
             ]
@@ -357,30 +780,42 @@
         },
         {
           "name": "pool_state",
-          "docs": ["Pool state stores accumulated creator fee amount"],
+          "docs": [
+            "Pool state stores accumulated creator fee amount"
+          ],
           "writable": true
         },
         {
           "name": "token_0_vault",
-          "docs": ["The address that holds pool tokens for token_0"],
+          "docs": [
+            "The address that holds pool tokens for token_0"
+          ],
           "writable": true
         },
         {
           "name": "token_1_vault",
-          "docs": ["The address that holds pool tokens for token_1"],
+          "docs": [
+            "The address that holds pool tokens for token_1"
+          ],
           "writable": true
         },
         {
           "name": "vault_0_mint",
-          "docs": ["The mint of token_0 vault"]
+          "docs": [
+            "The mint of token_0 vault"
+          ]
         },
         {
           "name": "vault_1_mint",
-          "docs": ["The mint of token_1 vault"]
+          "docs": [
+            "The mint of token_1 vault"
+          ]
         },
         {
           "name": "creator_token_0",
-          "docs": ["The address that receives the collected token_0 creator fees"],
+          "docs": [
+            "The address that receives the collected token_0 creator fees"
+          ],
           "writable": true,
           "pda": {
             "seeds": [
@@ -400,15 +835,47 @@
             "program": {
               "kind": "const",
               "value": [
-                140, 151, 37, 143, 78, 36, 137, 241, 187, 61, 16, 41, 20, 142, 13, 131, 11, 90, 19,
-                153, 218, 255, 16, 132, 4, 142, 123, 216, 219, 233, 248, 89
+                140,
+                151,
+                37,
+                143,
+                78,
+                36,
+                137,
+                241,
+                187,
+                61,
+                16,
+                41,
+                20,
+                142,
+                13,
+                131,
+                11,
+                90,
+                19,
+                153,
+                218,
+                255,
+                16,
+                132,
+                4,
+                142,
+                123,
+                216,
+                219,
+                233,
+                248,
+                89
               ]
             }
           }
         },
         {
           "name": "creator_token_1",
-          "docs": ["The address that receives the collected token_1 creator fees"],
+          "docs": [
+            "The address that receives the collected token_1 creator fees"
+          ],
           "writable": true,
           "pda": {
             "seeds": [
@@ -428,28 +895,66 @@
             "program": {
               "kind": "const",
               "value": [
-                140, 151, 37, 143, 78, 36, 137, 241, 187, 61, 16, 41, 20, 142, 13, 131, 11, 90, 19,
-                153, 218, 255, 16, 132, 4, 142, 123, 216, 219, 233, 248, 89
+                140,
+                151,
+                37,
+                143,
+                78,
+                36,
+                137,
+                241,
+                187,
+                61,
+                16,
+                41,
+                20,
+                142,
+                13,
+                131,
+                11,
+                90,
+                19,
+                153,
+                218,
+                255,
+                16,
+                132,
+                4,
+                142,
+                123,
+                216,
+                219,
+                233,
+                248,
+                89
               ]
             }
           }
         },
         {
           "name": "token_0_program",
-          "docs": ["Spl token program or token program 2022"]
+          "docs": [
+            "Spl token program or token program 2022"
+          ]
         },
         {
           "name": "token_1_program",
-          "docs": ["Spl token program or token program 2022"]
+          "docs": [
+            "Spl token program or token program 2022"
+          ]
         },
         {
           "name": "associated_token_program",
-          "docs": ["Program to create an ATA for receiving the creator fee"],
+          "docs": [
+            "Program to create an ATA for receiving the creator fee"
+          ],
           "address": "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"
         },
         {
           "name": "system_program",
-          "docs": ["To create a new program account"],
+          "docs": [
+            "To create a new program account"
+          ],
           "address": "11111111111111111111111111111111"
         },
         {
@@ -469,7 +974,23 @@
               {
                 "kind": "const",
                 "value": [
-                  99, 114, 101, 97, 116, 111, 114, 95, 102, 101, 101, 95, 115, 104, 97, 114, 101
+                  99,
+                  114,
+                  101,
+                  97,
+                  116,
+                  111,
+                  114,
+                  95,
+                  102,
+                  101,
+                  101,
+                  95,
+                  115,
+                  104,
+                  97,
+                  114,
+                  101
                 ]
               },
               {
@@ -491,11 +1012,22 @@
       "docs": [
         "Collect excess lamports, including accounts for SPL tokens owned by authority and Program PDA accounts."
       ],
-      "discriminator": [28, 189, 19, 40, 164, 176, 118, 17],
+      "discriminator": [
+        28,
+        189,
+        19,
+        40,
+        164,
+        176,
+        118,
+        17
+      ],
       "accounts": [
         {
           "name": "collect_lamports_wallet",
-          "docs": ["Only admin or collect_lamports can collect lamports"],
+          "docs": [
+            "Only admin or collect_lamports can collect lamports"
+          ],
           "writable": true,
           "signer": true
         },
@@ -506,8 +1038,33 @@
               {
                 "kind": "const",
                 "value": [
-                  118, 97, 117, 108, 116, 95, 97, 110, 100, 95, 108, 112, 95, 109, 105, 110, 116,
-                  95, 97, 117, 116, 104, 95, 115, 101, 101, 100
+                  118,
+                  97,
+                  117,
+                  108,
+                  116,
+                  95,
+                  97,
+                  110,
+                  100,
+                  95,
+                  108,
+                  112,
+                  95,
+                  109,
+                  105,
+                  110,
+                  116,
+                  95,
+                  97,
+                  117,
+                  116,
+                  104,
+                  95,
+                  115,
+                  101,
+                  101,
+                  100
                 ]
               }
             ]
@@ -515,12 +1072,16 @@
         },
         {
           "name": "token_program",
-          "docs": ["The SPL program to perform token transfers"],
+          "docs": [
+            "The SPL program to perform token transfers"
+          ],
           "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
         },
         {
           "name": "token_program_2022",
-          "docs": ["The SPL program 2022 to perform token transfers"],
+          "docs": [
+            "The SPL program 2022 to perform token transfers"
+          ],
           "address": "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"
         }
       ],
@@ -538,7 +1099,16 @@
         "* `amount_1_requested` - The maximum amount of token_1 to send, can be 0 to collect fees in only token_0",
         ""
       ],
-      "discriminator": [167, 138, 78, 149, 223, 194, 6, 126],
+      "discriminator": [
+        167,
+        138,
+        78,
+        149,
+        223,
+        194,
+        6,
+        126
+      ],
       "accounts": [
         {
           "name": "owner",
@@ -555,8 +1125,33 @@
               {
                 "kind": "const",
                 "value": [
-                  118, 97, 117, 108, 116, 95, 97, 110, 100, 95, 108, 112, 95, 109, 105, 110, 116,
-                  95, 97, 117, 116, 104, 95, 115, 101, 101, 100
+                  118,
+                  97,
+                  117,
+                  108,
+                  116,
+                  95,
+                  97,
+                  110,
+                  100,
+                  95,
+                  108,
+                  112,
+                  95,
+                  109,
+                  105,
+                  110,
+                  116,
+                  95,
+                  97,
+                  117,
+                  116,
+                  104,
+                  95,
+                  115,
+                  101,
+                  101,
+                  100
                 ]
               }
             ]
@@ -564,49 +1159,69 @@
         },
         {
           "name": "pool_state",
-          "docs": ["Pool state stores accumulated protocol fee amount"],
+          "docs": [
+            "Pool state stores accumulated protocol fee amount"
+          ],
           "writable": true
         },
         {
           "name": "amm_config",
-          "docs": ["Amm config account stores fund_owner"]
+          "docs": [
+            "Amm config account stores fund_owner"
+          ]
         },
         {
           "name": "token_0_vault",
-          "docs": ["The address that holds pool tokens for token_0"],
+          "docs": [
+            "The address that holds pool tokens for token_0"
+          ],
           "writable": true
         },
         {
           "name": "token_1_vault",
-          "docs": ["The address that holds pool tokens for token_1"],
+          "docs": [
+            "The address that holds pool tokens for token_1"
+          ],
           "writable": true
         },
         {
           "name": "vault_0_mint",
-          "docs": ["The mint of token_0 vault"]
+          "docs": [
+            "The mint of token_0 vault"
+          ]
         },
         {
           "name": "vault_1_mint",
-          "docs": ["The mint of token_1 vault"]
+          "docs": [
+            "The mint of token_1 vault"
+          ]
         },
         {
           "name": "recipient_token_0_account",
-          "docs": ["The address that receives the collected token_0 fund fees"],
+          "docs": [
+            "The address that receives the collected token_0 fund fees"
+          ],
           "writable": true
         },
         {
           "name": "recipient_token_1_account",
-          "docs": ["The address that receives the collected token_1 fund fees"],
+          "docs": [
+            "The address that receives the collected token_1 fund fees"
+          ],
           "writable": true
         },
         {
           "name": "token_program",
-          "docs": ["The SPL program to perform token transfers"],
+          "docs": [
+            "The SPL program to perform token transfers"
+          ],
           "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
         },
         {
           "name": "token_program_2022",
-          "docs": ["The SPL program 2022 to perform token transfers"],
+          "docs": [
+            "The SPL program 2022 to perform token transfers"
+          ],
           "address": "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"
         }
       ],
@@ -633,7 +1248,16 @@
         "* `amount_1_requested` - The maximum amount of token_1 to send, can be 0 to collect fees in only token_0",
         ""
       ],
-      "discriminator": [136, 136, 252, 221, 194, 66, 126, 89],
+      "discriminator": [
+        136,
+        136,
+        252,
+        221,
+        194,
+        66,
+        126,
+        89
+      ],
       "accounts": [
         {
           "name": "owner",
@@ -651,8 +1275,33 @@
               {
                 "kind": "const",
                 "value": [
-                  118, 97, 117, 108, 116, 95, 97, 110, 100, 95, 108, 112, 95, 109, 105, 110, 116,
-                  95, 97, 117, 116, 104, 95, 115, 101, 101, 100
+                  118,
+                  97,
+                  117,
+                  108,
+                  116,
+                  95,
+                  97,
+                  110,
+                  100,
+                  95,
+                  108,
+                  112,
+                  95,
+                  109,
+                  105,
+                  110,
+                  116,
+                  95,
+                  97,
+                  117,
+                  116,
+                  104,
+                  95,
+                  115,
+                  101,
+                  101,
+                  100
                 ]
               }
             ]
@@ -660,49 +1309,69 @@
         },
         {
           "name": "pool_state",
-          "docs": ["Pool state stores accumulated protocol fee amount"],
+          "docs": [
+            "Pool state stores accumulated protocol fee amount"
+          ],
           "writable": true
         },
         {
           "name": "amm_config",
-          "docs": ["Amm config account stores owner"]
+          "docs": [
+            "Amm config account stores owner"
+          ]
         },
         {
           "name": "token_0_vault",
-          "docs": ["The address that holds pool tokens for token_0"],
+          "docs": [
+            "The address that holds pool tokens for token_0"
+          ],
           "writable": true
         },
         {
           "name": "token_1_vault",
-          "docs": ["The address that holds pool tokens for token_1"],
+          "docs": [
+            "The address that holds pool tokens for token_1"
+          ],
           "writable": true
         },
         {
           "name": "vault_0_mint",
-          "docs": ["The mint of token_0 vault"]
+          "docs": [
+            "The mint of token_0 vault"
+          ]
         },
         {
           "name": "vault_1_mint",
-          "docs": ["The mint of token_1 vault"]
+          "docs": [
+            "The mint of token_1 vault"
+          ]
         },
         {
           "name": "recipient_token_0_account",
-          "docs": ["The address that receives the collected token_0 protocol fees"],
+          "docs": [
+            "The address that receives the collected token_0 protocol fees"
+          ],
           "writable": true
         },
         {
           "name": "recipient_token_1_account",
-          "docs": ["The address that receives the collected token_1 protocol fees"],
+          "docs": [
+            "The address that receives the collected token_1 protocol fees"
+          ],
           "writable": true
         },
         {
           "name": "token_program",
-          "docs": ["The SPL program to perform token transfers"],
+          "docs": [
+            "The SPL program to perform token transfers"
+          ],
           "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
         },
         {
           "name": "token_program_2022",
-          "docs": ["The SPL program 2022 to perform token transfers"],
+          "docs": [
+            "The SPL program 2022 to perform token transfers"
+          ],
           "address": "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"
         }
       ],
@@ -730,7 +1399,16 @@
         "* `ctx` - The context of accounts",
         ""
       ],
-      "discriminator": [171, 157, 220, 59, 247, 215, 10, 150],
+      "discriminator": [
+        171,
+        157,
+        220,
+        59,
+        247,
+        215,
+        10,
+        150
+      ],
       "accounts": [
         {
           "name": "authority",
@@ -739,8 +1417,33 @@
               {
                 "kind": "const",
                 "value": [
-                  118, 97, 117, 108, 116, 95, 97, 110, 100, 95, 108, 112, 95, 109, 105, 110, 116,
-                  95, 97, 117, 116, 104, 95, 115, 101, 101, 100
+                  118,
+                  97,
+                  117,
+                  108,
+                  116,
+                  95,
+                  97,
+                  110,
+                  100,
+                  95,
+                  108,
+                  112,
+                  95,
+                  109,
+                  105,
+                  110,
+                  116,
+                  95,
+                  97,
+                  117,
+                  116,
+                  104,
+                  95,
+                  115,
+                  101,
+                  101,
+                  100
                 ]
               }
             ]
@@ -748,49 +1451,69 @@
         },
         {
           "name": "pool_state",
-          "docs": ["Pool state stores accumulated protocol fee amount"],
+          "docs": [
+            "Pool state stores accumulated protocol fee amount"
+          ],
           "writable": true
         },
         {
           "name": "amm_config",
-          "docs": ["Amm config account stores the protocol owner (the fee vault)"]
+          "docs": [
+            "Amm config account stores the protocol owner (the fee vault)"
+          ]
         },
         {
           "name": "token_0_vault",
-          "docs": ["The address that holds pool tokens for token_0"],
+          "docs": [
+            "The address that holds pool tokens for token_0"
+          ],
           "writable": true
         },
         {
           "name": "token_1_vault",
-          "docs": ["The address that holds pool tokens for token_1"],
+          "docs": [
+            "The address that holds pool tokens for token_1"
+          ],
           "writable": true
         },
         {
           "name": "vault_0_mint",
-          "docs": ["The mint of token_0 vault"]
+          "docs": [
+            "The mint of token_0 vault"
+          ]
         },
         {
           "name": "vault_1_mint",
-          "docs": ["The mint of token_1 vault"]
+          "docs": [
+            "The mint of token_1 vault"
+          ]
         },
         {
           "name": "recipient_token_0_account",
-          "docs": ["(checked in the handler). When it cannot receive, token_0 fees stay accrued."],
+          "docs": [
+            "(checked in the handler). When it cannot receive, token_0 fees stay accrued."
+          ],
           "writable": true
         },
         {
           "name": "recipient_token_1_account",
-          "docs": ["(checked in the handler). When it cannot receive, token_1 fees stay accrued."],
+          "docs": [
+            "(checked in the handler). When it cannot receive, token_1 fees stay accrued."
+          ],
           "writable": true
         },
         {
           "name": "token_program",
-          "docs": ["The SPL program to perform token transfers"],
+          "docs": [
+            "The SPL program to perform token transfers"
+          ],
           "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
         },
         {
           "name": "token_program_2022",
-          "docs": ["The SPL program 2022 to perform token transfers"],
+          "docs": [
+            "The SPL program 2022 to perform token transfers"
+          ],
           "address": "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"
         }
       ],
@@ -808,11 +1531,22 @@
         "* `fund_fee_rate` - The rate of fund fee within trade fee.",
         ""
       ],
-      "discriminator": [137, 52, 237, 212, 215, 117, 108, 104],
+      "discriminator": [
+        137,
+        52,
+        237,
+        212,
+        215,
+        117,
+        108,
+        104
+      ],
       "accounts": [
         {
           "name": "owner",
-          "docs": ["Address to be set as protocol owner."],
+          "docs": [
+            "Address to be set as protocol owner."
+          ],
           "writable": true,
           "signer": true,
           "address": "11111111111111111111111111111111"
@@ -827,7 +1561,18 @@
             "seeds": [
               {
                 "kind": "const",
-                "value": [97, 109, 109, 95, 99, 111, 110, 102, 105, 103]
+                "value": [
+                  97,
+                  109,
+                  109,
+                  95,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
               },
               {
                 "kind": "arg",
@@ -889,11 +1634,22 @@
         "* `sell_lp_fee_rate`, `sell_protocol_fee_rate` - LP and DEEP rates when the quote token is the output.",
         ""
       ],
-      "discriminator": [14, 241, 178, 126, 108, 102, 125, 231],
+      "discriminator": [
+        14,
+        241,
+        178,
+        126,
+        108,
+        102,
+        125,
+        231
+      ],
       "accounts": [
         {
           "name": "owner",
-          "docs": ["Address to be set as protocol owner."],
+          "docs": [
+            "Address to be set as protocol owner."
+          ],
           "writable": true,
           "signer": true,
           "address": "11111111111111111111111111111111"
@@ -908,7 +1664,18 @@
             "seeds": [
               {
                 "kind": "const",
-                "value": [97, 109, 109, 95, 99, 111, 110, 102, 105, 103]
+                "value": [
+                  97,
+                  109,
+                  109,
+                  95,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
               },
               {
                 "kind": "arg",
@@ -964,7 +1731,16 @@
         "denominated in hundredths of a bip (10^-6)",
         ""
       ],
-      "discriminator": [127, 31, 188, 119, 171, 236, 128, 36],
+      "discriminator": [
+        127,
+        31,
+        188,
+        119,
+        171,
+        236,
+        128,
+        36
+      ],
       "accounts": [
         {
           "name": "owner",
@@ -976,18 +1752,38 @@
         },
         {
           "name": "amm_config",
-          "docs": ["The amm config the custom share rate applies to"]
+          "docs": [
+            "The amm config the custom share rate applies to"
+          ]
         },
         {
           "name": "creator_fee_share",
-          "docs": ["Stores the custom share of the creator fee retained by the protocol"],
+          "docs": [
+            "Stores the custom share of the creator fee retained by the protocol"
+          ],
           "writable": true,
           "pda": {
             "seeds": [
               {
                 "kind": "const",
                 "value": [
-                  99, 114, 101, 97, 116, 111, 114, 95, 102, 101, 101, 95, 115, 104, 97, 114, 101
+                  99,
+                  114,
+                  101,
+                  97,
+                  116,
+                  111,
+                  114,
+                  95,
+                  102,
+                  101,
+                  101,
+                  95,
+                  115,
+                  104,
+                  97,
+                  114,
+                  101
                 ]
               },
               {
@@ -1023,7 +1819,16 @@
         "* `ctx`- The context of accounts",
         ""
       ],
-      "discriminator": [135, 136, 2, 216, 137, 169, 181, 202],
+      "discriminator": [
+        135,
+        136,
+        2,
+        216,
+        137,
+        169,
+        181,
+        202
+      ],
       "accounts": [
         {
           "name": "owner",
@@ -1043,7 +1848,18 @@
             "seeds": [
               {
                 "kind": "const",
-                "value": [112, 101, 114, 109, 105, 115, 115, 105, 111, 110]
+                "value": [
+                  112,
+                  101,
+                  114,
+                  109,
+                  105,
+                  115,
+                  115,
+                  105,
+                  111,
+                  110
+                ]
               },
               {
                 "kind": "account",
@@ -1064,27 +1880,55 @@
       "docs": [
         "Create support token22 mint account which can create pool and send rewards while ignoring unsupported extensions."
       ],
-      "discriminator": [17, 251, 65, 92, 136, 242, 14, 169],
+      "discriminator": [
+        17,
+        251,
+        65,
+        92,
+        136,
+        242,
+        14,
+        169
+      ],
       "accounts": [
         {
           "name": "owner",
-          "docs": ["Address to be set as protocol owner."],
+          "docs": [
+            "Address to be set as protocol owner."
+          ],
           "writable": true,
           "signer": true
         },
         {
           "name": "token_mint",
-          "docs": ["Support token mint"]
+          "docs": [
+            "Support token mint"
+          ]
         },
         {
           "name": "support_mint_associated",
-          "docs": ["Initialize support mint state account to store support mint address and bump."],
+          "docs": [
+            "Initialize support mint state account to store support mint address and bump."
+          ],
           "writable": true,
           "pda": {
             "seeds": [
               {
                 "kind": "const",
-                "value": [115, 117, 112, 112, 111, 114, 116, 95, 109, 105, 110, 116]
+                "value": [
+                  115,
+                  117,
+                  112,
+                  112,
+                  111,
+                  114,
+                  116,
+                  95,
+                  109,
+                  105,
+                  110,
+                  116
+                ]
               },
               {
                 "kind": "account",
@@ -1113,11 +1957,22 @@
         "* `maximum_token_1_amount` - Maximum token 1 amount to deposit, prevents excessive slippage",
         ""
       ],
-      "discriminator": [242, 35, 198, 137, 82, 225, 242, 182],
+      "discriminator": [
+        242,
+        35,
+        198,
+        137,
+        82,
+        225,
+        242,
+        182
+      ],
       "accounts": [
         {
           "name": "owner",
-          "docs": ["Pays to mint the position"],
+          "docs": [
+            "Pays to mint the position"
+          ],
           "signer": true
         },
         {
@@ -1127,8 +1982,33 @@
               {
                 "kind": "const",
                 "value": [
-                  118, 97, 117, 108, 116, 95, 97, 110, 100, 95, 108, 112, 95, 109, 105, 110, 116,
-                  95, 97, 117, 116, 104, 95, 115, 101, 101, 100
+                  118,
+                  97,
+                  117,
+                  108,
+                  116,
+                  95,
+                  97,
+                  110,
+                  100,
+                  95,
+                  108,
+                  112,
+                  95,
+                  109,
+                  105,
+                  110,
+                  116,
+                  95,
+                  97,
+                  117,
+                  116,
+                  104,
+                  95,
+                  115,
+                  101,
+                  101,
+                  100
                 ]
               }
             ]
@@ -1140,51 +2020,77 @@
         },
         {
           "name": "owner_lp_token",
-          "docs": ["Owner lp token account"],
+          "docs": [
+            "Owner lp token account"
+          ],
           "writable": true
         },
         {
           "name": "token_0_account",
-          "docs": ["The payer's token account for token_0"],
+          "docs": [
+            "The payer's token account for token_0"
+          ],
           "writable": true
         },
         {
           "name": "token_1_account",
-          "docs": ["The payer's token account for token_1"],
+          "docs": [
+            "The payer's token account for token_1"
+          ],
           "writable": true
         },
         {
           "name": "token_0_vault",
-          "docs": ["The address that holds pool tokens for token_0"],
+          "docs": [
+            "The address that holds pool tokens for token_0"
+          ],
           "writable": true
         },
         {
           "name": "token_1_vault",
-          "docs": ["The address that holds pool tokens for token_1"],
+          "docs": [
+            "The address that holds pool tokens for token_1"
+          ],
           "writable": true
         },
         {
           "name": "token_program",
-          "docs": ["token Program"],
+          "docs": [
+            "token Program"
+          ],
           "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
         },
         {
           "name": "token_program_2022",
-          "docs": ["Token program 2022"],
+          "docs": [
+            "Token program 2022"
+          ],
           "address": "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"
         },
         {
           "name": "vault_0_mint",
-          "docs": ["The mint of token_0 vault"]
+          "docs": [
+            "The mint of token_0 vault"
+          ]
         },
         {
           "name": "vault_1_mint",
-          "docs": ["The mint of token_1 vault"]
+          "docs": [
+            "The mint of token_1 vault"
+          ]
         },
         {
           "name": "lp_mint",
-          "docs": ["Lp token mint"],
+          "docs": [
+            "Lp token mint"
+          ],
           "writable": true
+        },
+        {
+          "name": "event_authority"
+        },
+        {
+          "name": "program"
         }
       ],
       "args": [
@@ -1203,6 +2109,110 @@
       ]
     },
     {
+      "name": "init_referral_vault",
+      "docs": [
+        "DEEP (docs/REFERRALS.md): the referrer creates its referral vault for one plain SPL",
+        "Token quote mint (signed, pays both rents). While the referrer's deep-curve `Referral`",
+        "is approved (the one approval for both venues), swaps that name the vault pay it",
+        "`AmmConfig::referral_share_bps` of DEEP's protocol fee."
+      ],
+      "discriminator": [
+        237,
+        152,
+        34,
+        95,
+        191,
+        106,
+        151,
+        10
+      ],
+      "accounts": [
+        {
+          "name": "referrer",
+          "docs": [
+            "The referrer signs: a vault can only exist for a key that can claim from it."
+          ],
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "mint",
+          "docs": [
+            "A plain SPL Token quote mint (WSOL, USDC, ...). Token-2022 quote tokens get no referral."
+          ]
+        },
+        {
+          "name": "referral_vault",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  114,
+                  101,
+                  102,
+                  101,
+                  114,
+                  114,
+                  97,
+                  108
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "referrer"
+              },
+              {
+                "kind": "account",
+                "path": "mint"
+              }
+            ]
+          }
+        },
+        {
+          "name": "referral_token",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  114,
+                  101,
+                  102,
+                  101,
+                  114,
+                  114,
+                  97,
+                  108,
+                  95,
+                  116,
+                  111,
+                  107,
+                  101,
+                  110
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "referral_vault"
+              }
+            ]
+          }
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": []
+    },
+    {
       "name": "initialize",
       "docs": [
         "Creates a pool for the given token pair and the initial price",
@@ -1215,28 +2225,68 @@
         "* `open_time` - the timestamp allowed for swap",
         ""
       ],
-      "discriminator": [175, 175, 109, 31, 13, 152, 155, 237],
+      "discriminator": [
+        175,
+        175,
+        109,
+        31,
+        13,
+        152,
+        155,
+        237
+      ],
       "accounts": [
         {
           "name": "creator",
-          "docs": ["Address paying to create the pool. Can be anyone"],
+          "docs": [
+            "Address paying to create the pool. Can be anyone"
+          ],
           "writable": true,
           "signer": true
         },
         {
           "name": "amm_config",
-          "docs": ["Which config the pool belongs to."]
+          "docs": [
+            "Which config the pool belongs to."
+          ]
         },
         {
           "name": "authority",
-          "docs": ["pool vault and lp mint authority"],
+          "docs": [
+            "pool vault and lp mint authority"
+          ],
           "pda": {
             "seeds": [
               {
                 "kind": "const",
                 "value": [
-                  118, 97, 117, 108, 116, 95, 97, 110, 100, 95, 108, 112, 95, 109, 105, 110, 116,
-                  95, 97, 117, 116, 104, 95, 115, 101, 101, 100
+                  118,
+                  97,
+                  117,
+                  108,
+                  116,
+                  95,
+                  97,
+                  110,
+                  100,
+                  95,
+                  108,
+                  112,
+                  95,
+                  109,
+                  105,
+                  110,
+                  116,
+                  95,
+                  97,
+                  117,
+                  116,
+                  104,
+                  95,
+                  115,
+                  101,
+                  101,
+                  100
                 ]
               }
             ]
@@ -1259,21 +2309,40 @@
         },
         {
           "name": "token_0_mint",
-          "docs": ["Token_0 mint, the key must smaller than token_1 mint."]
+          "docs": [
+            "Token_0 mint, the key must smaller than token_1 mint."
+          ]
         },
         {
           "name": "token_1_mint",
-          "docs": ["Token_1 mint, the key must grater then token_0 mint."]
+          "docs": [
+            "Token_1 mint, the key must grater then token_0 mint."
+          ]
         },
         {
           "name": "lp_mint",
-          "docs": ["pool lp mint"],
+          "docs": [
+            "pool lp mint"
+          ],
           "writable": true,
           "pda": {
             "seeds": [
               {
                 "kind": "const",
-                "value": [112, 111, 111, 108, 95, 108, 112, 95, 109, 105, 110, 116]
+                "value": [
+                  112,
+                  111,
+                  111,
+                  108,
+                  95,
+                  108,
+                  112,
+                  95,
+                  109,
+                  105,
+                  110,
+                  116
+                ]
               },
               {
                 "kind": "account",
@@ -1284,17 +2353,23 @@
         },
         {
           "name": "creator_token_0",
-          "docs": ["payer token0 account"],
+          "docs": [
+            "payer token0 account"
+          ],
           "writable": true
         },
         {
           "name": "creator_token_1",
-          "docs": ["creator token1 account"],
+          "docs": [
+            "creator token1 account"
+          ],
           "writable": true
         },
         {
           "name": "creator_lp_token",
-          "docs": ["creator lp token account"],
+          "docs": [
+            "creator lp token account"
+          ],
           "writable": true,
           "pda": {
             "seeds": [
@@ -1305,8 +2380,38 @@
               {
                 "kind": "const",
                 "value": [
-                  6, 221, 246, 225, 215, 101, 161, 147, 217, 203, 225, 70, 206, 235, 121, 172, 28,
-                  180, 133, 237, 95, 91, 55, 145, 58, 140, 245, 133, 126, 255, 0, 169
+                  6,
+                  221,
+                  246,
+                  225,
+                  215,
+                  101,
+                  161,
+                  147,
+                  217,
+                  203,
+                  225,
+                  70,
+                  206,
+                  235,
+                  121,
+                  172,
+                  28,
+                  180,
+                  133,
+                  237,
+                  95,
+                  91,
+                  55,
+                  145,
+                  58,
+                  140,
+                  245,
+                  133,
+                  126,
+                  255,
+                  0,
+                  169
                 ]
               },
               {
@@ -1317,8 +2422,38 @@
             "program": {
               "kind": "const",
               "value": [
-                140, 151, 37, 143, 78, 36, 137, 241, 187, 61, 16, 41, 20, 142, 13, 131, 11, 90, 19,
-                153, 218, 255, 16, 132, 4, 142, 123, 216, 219, 233, 248, 89
+                140,
+                151,
+                37,
+                143,
+                78,
+                36,
+                137,
+                241,
+                187,
+                61,
+                16,
+                41,
+                20,
+                142,
+                13,
+                131,
+                11,
+                90,
+                19,
+                153,
+                218,
+                255,
+                16,
+                132,
+                4,
+                142,
+                123,
+                216,
+                219,
+                233,
+                248,
+                89
               ]
             }
           }
@@ -1330,7 +2465,18 @@
             "seeds": [
               {
                 "kind": "const",
-                "value": [112, 111, 111, 108, 95, 118, 97, 117, 108, 116]
+                "value": [
+                  112,
+                  111,
+                  111,
+                  108,
+                  95,
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
               },
               {
                 "kind": "account",
@@ -1350,7 +2496,18 @@
             "seeds": [
               {
                 "kind": "const",
-                "value": [112, 111, 111, 108, 95, 118, 97, 117, 108, 116]
+                "value": [
+                  112,
+                  111,
+                  111,
+                  108,
+                  95,
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
               },
               {
                 "kind": "account",
@@ -1365,19 +2522,35 @@
         },
         {
           "name": "create_pool_fee",
-          "docs": ["create pool fee account"],
+          "docs": [
+            "create pool fee account"
+          ],
           "writable": true,
           "address": "11111111111111111111111111111111"
         },
         {
           "name": "observation_state",
-          "docs": ["an account to store oracle observations"],
+          "docs": [
+            "an account to store oracle observations"
+          ],
           "writable": true,
           "pda": {
             "seeds": [
               {
                 "kind": "const",
-                "value": [111, 98, 115, 101, 114, 118, 97, 116, 105, 111, 110]
+                "value": [
+                  111,
+                  98,
+                  115,
+                  101,
+                  114,
+                  118,
+                  97,
+                  116,
+                  105,
+                  111,
+                  110
+                ]
               },
               {
                 "kind": "account",
@@ -1388,30 +2561,42 @@
         },
         {
           "name": "token_program",
-          "docs": ["Program to create mint account and mint tokens"],
+          "docs": [
+            "Program to create mint account and mint tokens"
+          ],
           "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
         },
         {
           "name": "token_0_program",
-          "docs": ["Spl token program or token program 2022"]
+          "docs": [
+            "Spl token program or token program 2022"
+          ]
         },
         {
           "name": "token_1_program",
-          "docs": ["Spl token program or token program 2022"]
+          "docs": [
+            "Spl token program or token program 2022"
+          ]
         },
         {
           "name": "associated_token_program",
-          "docs": ["Program to create an ATA for receiving position NFT"],
+          "docs": [
+            "Program to create an ATA for receiving position NFT"
+          ],
           "address": "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"
         },
         {
           "name": "system_program",
-          "docs": ["To create a new program account"],
+          "docs": [
+            "To create a new program account"
+          ],
           "address": "11111111111111111111111111111111"
         },
         {
           "name": "rent",
-          "docs": ["Sysvar for program account"],
+          "docs": [
+            "Sysvar for program account"
+          ],
           "address": "SysvarRent111111111111111111111111111111111"
         }
       ],
@@ -1445,32 +2630,72 @@
         "* `init_amount_1` - the initial amount_1 to deposit",
         "* `open_time` - the timestamp allowed for swap",
         "* `creator_fee_on` - the QUOTE side, the token every fee is taken in: 1: token0, 2: token1 (0 is rejected). WSOL when the pair has it",
-        "* `reward_model` - 0: Standard, 1: Creator (the reward goes to `creator`, the account creating the pool), 2: Holder (to the deep-rewards holder vault of the non-quote token; WSOL-quoted pairs only)",
+        "* `reward_model` - 0: Standard, 1: Creator (the reward goes to `creator`, the account creating the pool), 2: Holder (to the deep-rewards holder vault of the non-quote token; the deep-rewards distributor of (that token, the quote) must exist and be passed as a remaining account)",
         "* `reward_rate` - per 1e6, on both sides on top of the config's rates; 0 for Standard, otherwise 1..=the config's `max_reward_rate` (at most `deep_keys::MAX_REWARD_RATE`)",
         ""
       ],
-      "discriminator": [65, 29, 145, 95, 69, 59, 165, 253],
+      "discriminator": [
+        65,
+        29,
+        145,
+        95,
+        69,
+        59,
+        165,
+        253
+      ],
       "accounts": [
         {
           "name": "creator",
-          "docs": ["Address paying to create the pool. Can be anyone"],
+          "docs": [
+            "Address paying to create the pool. Can be anyone"
+          ],
           "writable": true,
           "signer": true
         },
         {
           "name": "amm_config",
-          "docs": ["Which config the pool belongs to."]
+          "docs": [
+            "Which config the pool belongs to."
+          ]
         },
         {
           "name": "authority",
-          "docs": ["pool vault and lp mint authority"],
+          "docs": [
+            "pool vault and lp mint authority"
+          ],
           "pda": {
             "seeds": [
               {
                 "kind": "const",
                 "value": [
-                  118, 97, 117, 108, 116, 95, 97, 110, 100, 95, 108, 112, 95, 109, 105, 110, 116,
-                  95, 97, 117, 116, 104, 95, 115, 101, 101, 100
+                  118,
+                  97,
+                  117,
+                  108,
+                  116,
+                  95,
+                  97,
+                  110,
+                  100,
+                  95,
+                  108,
+                  112,
+                  95,
+                  109,
+                  105,
+                  110,
+                  116,
+                  95,
+                  97,
+                  117,
+                  116,
+                  104,
+                  95,
+                  115,
+                  101,
+                  101,
+                  100
                 ]
               }
             ]
@@ -1493,21 +2718,40 @@
         },
         {
           "name": "token_0_mint",
-          "docs": ["Token_0 mint, the key must smaller than token_1 mint."]
+          "docs": [
+            "Token_0 mint, the key must smaller than token_1 mint."
+          ]
         },
         {
           "name": "token_1_mint",
-          "docs": ["Token_1 mint, the key must grater then token_0 mint."]
+          "docs": [
+            "Token_1 mint, the key must grater then token_0 mint."
+          ]
         },
         {
           "name": "lp_mint",
-          "docs": ["pool lp mint"],
+          "docs": [
+            "pool lp mint"
+          ],
           "writable": true,
           "pda": {
             "seeds": [
               {
                 "kind": "const",
-                "value": [112, 111, 111, 108, 95, 108, 112, 95, 109, 105, 110, 116]
+                "value": [
+                  112,
+                  111,
+                  111,
+                  108,
+                  95,
+                  108,
+                  112,
+                  95,
+                  109,
+                  105,
+                  110,
+                  116
+                ]
               },
               {
                 "kind": "account",
@@ -1518,17 +2762,23 @@
         },
         {
           "name": "creator_token_0",
-          "docs": ["payer token0 account"],
+          "docs": [
+            "payer token0 account"
+          ],
           "writable": true
         },
         {
           "name": "creator_token_1",
-          "docs": ["creator token1 account"],
+          "docs": [
+            "creator token1 account"
+          ],
           "writable": true
         },
         {
           "name": "creator_lp_token",
-          "docs": ["creator lp token account"],
+          "docs": [
+            "creator lp token account"
+          ],
           "writable": true,
           "pda": {
             "seeds": [
@@ -1539,8 +2789,38 @@
               {
                 "kind": "const",
                 "value": [
-                  6, 221, 246, 225, 215, 101, 161, 147, 217, 203, 225, 70, 206, 235, 121, 172, 28,
-                  180, 133, 237, 95, 91, 55, 145, 58, 140, 245, 133, 126, 255, 0, 169
+                  6,
+                  221,
+                  246,
+                  225,
+                  215,
+                  101,
+                  161,
+                  147,
+                  217,
+                  203,
+                  225,
+                  70,
+                  206,
+                  235,
+                  121,
+                  172,
+                  28,
+                  180,
+                  133,
+                  237,
+                  95,
+                  91,
+                  55,
+                  145,
+                  58,
+                  140,
+                  245,
+                  133,
+                  126,
+                  255,
+                  0,
+                  169
                 ]
               },
               {
@@ -1551,8 +2831,38 @@
             "program": {
               "kind": "const",
               "value": [
-                140, 151, 37, 143, 78, 36, 137, 241, 187, 61, 16, 41, 20, 142, 13, 131, 11, 90, 19,
-                153, 218, 255, 16, 132, 4, 142, 123, 216, 219, 233, 248, 89
+                140,
+                151,
+                37,
+                143,
+                78,
+                36,
+                137,
+                241,
+                187,
+                61,
+                16,
+                41,
+                20,
+                142,
+                13,
+                131,
+                11,
+                90,
+                19,
+                153,
+                218,
+                255,
+                16,
+                132,
+                4,
+                142,
+                123,
+                216,
+                219,
+                233,
+                248,
+                89
               ]
             }
           }
@@ -1564,7 +2874,18 @@
             "seeds": [
               {
                 "kind": "const",
-                "value": [112, 111, 111, 108, 95, 118, 97, 117, 108, 116]
+                "value": [
+                  112,
+                  111,
+                  111,
+                  108,
+                  95,
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
               },
               {
                 "kind": "account",
@@ -1584,7 +2905,18 @@
             "seeds": [
               {
                 "kind": "const",
-                "value": [112, 111, 111, 108, 95, 118, 97, 117, 108, 116]
+                "value": [
+                  112,
+                  111,
+                  111,
+                  108,
+                  95,
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
               },
               {
                 "kind": "account",
@@ -1599,19 +2931,35 @@
         },
         {
           "name": "create_pool_fee",
-          "docs": ["create pool fee account"],
+          "docs": [
+            "create pool fee account"
+          ],
           "writable": true,
           "address": "11111111111111111111111111111111"
         },
         {
           "name": "observation_state",
-          "docs": ["an account to store oracle observations"],
+          "docs": [
+            "an account to store oracle observations"
+          ],
           "writable": true,
           "pda": {
             "seeds": [
               {
                 "kind": "const",
-                "value": [111, 98, 115, 101, 114, 118, 97, 116, 105, 111, 110]
+                "value": [
+                  111,
+                  98,
+                  115,
+                  101,
+                  114,
+                  118,
+                  97,
+                  116,
+                  105,
+                  111,
+                  110
+                ]
               },
               {
                 "kind": "account",
@@ -1622,30 +2970,42 @@
         },
         {
           "name": "token_program",
-          "docs": ["Program to create mint account and mint tokens"],
+          "docs": [
+            "Program to create mint account and mint tokens"
+          ],
           "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
         },
         {
           "name": "token_0_program",
-          "docs": ["Spl token program or token program 2022"]
+          "docs": [
+            "Spl token program or token program 2022"
+          ]
         },
         {
           "name": "token_1_program",
-          "docs": ["Spl token program or token program 2022"]
+          "docs": [
+            "Spl token program or token program 2022"
+          ]
         },
         {
           "name": "associated_token_program",
-          "docs": ["Program to create an ATA for receiving position NFT"],
+          "docs": [
+            "Program to create an ATA for receiving position NFT"
+          ],
           "address": "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"
         },
         {
           "name": "system_program",
-          "docs": ["To create a new program account"],
+          "docs": [
+            "To create a new program account"
+          ],
           "address": "11111111111111111111111111111111"
         },
         {
           "name": "rent",
-          "docs": ["Sysvar for program account"],
+          "docs": [
+            "Sysvar for program account"
+          ],
           "address": "SysvarRent111111111111111111111111111111111"
         }
       ],
@@ -1694,11 +3054,22 @@
         "* `creator_fee_on` - creator fee model, 0：both token0 and token1 (depends on the input), 1: only token0, 2: only token1",
         ""
       ],
-      "discriminator": [63, 55, 254, 65, 49, 178, 89, 121],
+      "discriminator": [
+        63,
+        55,
+        254,
+        65,
+        49,
+        178,
+        89,
+        121
+      ],
       "accounts": [
         {
           "name": "payer",
-          "docs": ["Address paying to create the pool. Can be anyone"],
+          "docs": [
+            "Address paying to create the pool. Can be anyone"
+          ],
           "writable": true,
           "signer": true
         },
@@ -1707,18 +3078,47 @@
         },
         {
           "name": "amm_config",
-          "docs": ["Which config the pool belongs to."]
+          "docs": [
+            "Which config the pool belongs to."
+          ]
         },
         {
           "name": "authority",
-          "docs": ["pool vault and lp mint authority"],
+          "docs": [
+            "pool vault and lp mint authority"
+          ],
           "pda": {
             "seeds": [
               {
                 "kind": "const",
                 "value": [
-                  118, 97, 117, 108, 116, 95, 97, 110, 100, 95, 108, 112, 95, 109, 105, 110, 116,
-                  95, 97, 117, 116, 104, 95, 115, 101, 101, 100
+                  118,
+                  97,
+                  117,
+                  108,
+                  116,
+                  95,
+                  97,
+                  110,
+                  100,
+                  95,
+                  108,
+                  112,
+                  95,
+                  109,
+                  105,
+                  110,
+                  116,
+                  95,
+                  97,
+                  117,
+                  116,
+                  104,
+                  95,
+                  115,
+                  101,
+                  101,
+                  100
                 ]
               }
             ]
@@ -1741,21 +3141,40 @@
         },
         {
           "name": "token_0_mint",
-          "docs": ["Token_0 mint, the key must smaller than token_1 mint."]
+          "docs": [
+            "Token_0 mint, the key must smaller than token_1 mint."
+          ]
         },
         {
           "name": "token_1_mint",
-          "docs": ["Token_1 mint, the key must grater then token_0 mint."]
+          "docs": [
+            "Token_1 mint, the key must grater then token_0 mint."
+          ]
         },
         {
           "name": "lp_mint",
-          "docs": ["pool lp mint"],
+          "docs": [
+            "pool lp mint"
+          ],
           "writable": true,
           "pda": {
             "seeds": [
               {
                 "kind": "const",
-                "value": [112, 111, 111, 108, 95, 108, 112, 95, 109, 105, 110, 116]
+                "value": [
+                  112,
+                  111,
+                  111,
+                  108,
+                  95,
+                  108,
+                  112,
+                  95,
+                  109,
+                  105,
+                  110,
+                  116
+                ]
               },
               {
                 "kind": "account",
@@ -1766,17 +3185,23 @@
         },
         {
           "name": "payer_token_0",
-          "docs": ["payer token0 account"],
+          "docs": [
+            "payer token0 account"
+          ],
           "writable": true
         },
         {
           "name": "payer_token_1",
-          "docs": ["payer token1 account"],
+          "docs": [
+            "payer token1 account"
+          ],
           "writable": true
         },
         {
           "name": "payer_lp_token",
-          "docs": ["payer lp token account"],
+          "docs": [
+            "payer lp token account"
+          ],
           "writable": true,
           "pda": {
             "seeds": [
@@ -1787,8 +3212,38 @@
               {
                 "kind": "const",
                 "value": [
-                  6, 221, 246, 225, 215, 101, 161, 147, 217, 203, 225, 70, 206, 235, 121, 172, 28,
-                  180, 133, 237, 95, 91, 55, 145, 58, 140, 245, 133, 126, 255, 0, 169
+                  6,
+                  221,
+                  246,
+                  225,
+                  215,
+                  101,
+                  161,
+                  147,
+                  217,
+                  203,
+                  225,
+                  70,
+                  206,
+                  235,
+                  121,
+                  172,
+                  28,
+                  180,
+                  133,
+                  237,
+                  95,
+                  91,
+                  55,
+                  145,
+                  58,
+                  140,
+                  245,
+                  133,
+                  126,
+                  255,
+                  0,
+                  169
                 ]
               },
               {
@@ -1799,8 +3254,38 @@
             "program": {
               "kind": "const",
               "value": [
-                140, 151, 37, 143, 78, 36, 137, 241, 187, 61, 16, 41, 20, 142, 13, 131, 11, 90, 19,
-                153, 218, 255, 16, 132, 4, 142, 123, 216, 219, 233, 248, 89
+                140,
+                151,
+                37,
+                143,
+                78,
+                36,
+                137,
+                241,
+                187,
+                61,
+                16,
+                41,
+                20,
+                142,
+                13,
+                131,
+                11,
+                90,
+                19,
+                153,
+                218,
+                255,
+                16,
+                132,
+                4,
+                142,
+                123,
+                216,
+                219,
+                233,
+                248,
+                89
               ]
             }
           }
@@ -1812,7 +3297,18 @@
             "seeds": [
               {
                 "kind": "const",
-                "value": [112, 111, 111, 108, 95, 118, 97, 117, 108, 116]
+                "value": [
+                  112,
+                  111,
+                  111,
+                  108,
+                  95,
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
               },
               {
                 "kind": "account",
@@ -1832,7 +3328,18 @@
             "seeds": [
               {
                 "kind": "const",
-                "value": [112, 111, 111, 108, 95, 118, 97, 117, 108, 116]
+                "value": [
+                  112,
+                  111,
+                  111,
+                  108,
+                  95,
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
               },
               {
                 "kind": "account",
@@ -1847,19 +3354,35 @@
         },
         {
           "name": "create_pool_fee",
-          "docs": ["create pool fee account"],
+          "docs": [
+            "create pool fee account"
+          ],
           "writable": true,
           "address": "11111111111111111111111111111111"
         },
         {
           "name": "observation_state",
-          "docs": ["an account to store oracle observations"],
+          "docs": [
+            "an account to store oracle observations"
+          ],
           "writable": true,
           "pda": {
             "seeds": [
               {
                 "kind": "const",
-                "value": [111, 98, 115, 101, 114, 118, 97, 116, 105, 111, 110]
+                "value": [
+                  111,
+                  98,
+                  115,
+                  101,
+                  114,
+                  118,
+                  97,
+                  116,
+                  105,
+                  111,
+                  110
+                ]
               },
               {
                 "kind": "account",
@@ -1880,7 +3403,18 @@
             "seeds": [
               {
                 "kind": "const",
-                "value": [112, 101, 114, 109, 105, 115, 115, 105, 111, 110]
+                "value": [
+                  112,
+                  101,
+                  114,
+                  109,
+                  105,
+                  115,
+                  115,
+                  105,
+                  111,
+                  110
+                ]
               },
               {
                 "kind": "account",
@@ -1891,25 +3425,35 @@
         },
         {
           "name": "token_program",
-          "docs": ["Program to create mint account and mint tokens"],
+          "docs": [
+            "Program to create mint account and mint tokens"
+          ],
           "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
         },
         {
           "name": "token_0_program",
-          "docs": ["Spl token program or token program 2022"]
+          "docs": [
+            "Spl token program or token program 2022"
+          ]
         },
         {
           "name": "token_1_program",
-          "docs": ["Spl token program or token program 2022"]
+          "docs": [
+            "Spl token program or token program 2022"
+          ]
         },
         {
           "name": "associated_token_program",
-          "docs": ["Program to create an ATA for receiving position NFT"],
+          "docs": [
+            "Program to create an ATA for receiving position NFT"
+          ],
           "address": "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"
         },
         {
           "name": "system_program",
-          "docs": ["To create a new program account"],
+          "docs": [
+            "To create a new program account"
+          ],
           "address": "11111111111111111111111111111111"
         }
       ],
@@ -1940,7 +3484,9 @@
       "name": "initialize_with_permission_v1",
       "docs": [
         "DEEP V1: create a V1 pool with permission (deep-curve `graduate` is the caller for",
-        "every launched token). Same accounts as `initialize_with_permission`.",
+        "every launched token). Same accounts as `initialize_with_permission`. The create-pool",
+        "fee is waived for deep-curve's graduation payer on a pair without WSOL (graduation of a",
+        "token-quoted curve); everyone else, and every SOL graduation, pays it.",
         "",
         "# Arguments",
         "",
@@ -1953,11 +3499,22 @@
         "* `reward_rate` - the token's reward rate per 1e6, charged on both sides on top of the config's rates; 0 for Standard, at most `deep_keys::MAX_REWARD_RATE`. Immutable",
         ""
       ],
-      "discriminator": [71, 171, 234, 147, 157, 34, 230, 103],
+      "discriminator": [
+        71,
+        171,
+        234,
+        147,
+        157,
+        34,
+        230,
+        103
+      ],
       "accounts": [
         {
           "name": "payer",
-          "docs": ["Address paying to create the pool. Can be anyone"],
+          "docs": [
+            "Address paying to create the pool. Can be anyone"
+          ],
           "writable": true,
           "signer": true
         },
@@ -1966,18 +3523,47 @@
         },
         {
           "name": "amm_config",
-          "docs": ["Which config the pool belongs to."]
+          "docs": [
+            "Which config the pool belongs to."
+          ]
         },
         {
           "name": "authority",
-          "docs": ["pool vault and lp mint authority"],
+          "docs": [
+            "pool vault and lp mint authority"
+          ],
           "pda": {
             "seeds": [
               {
                 "kind": "const",
                 "value": [
-                  118, 97, 117, 108, 116, 95, 97, 110, 100, 95, 108, 112, 95, 109, 105, 110, 116,
-                  95, 97, 117, 116, 104, 95, 115, 101, 101, 100
+                  118,
+                  97,
+                  117,
+                  108,
+                  116,
+                  95,
+                  97,
+                  110,
+                  100,
+                  95,
+                  108,
+                  112,
+                  95,
+                  109,
+                  105,
+                  110,
+                  116,
+                  95,
+                  97,
+                  117,
+                  116,
+                  104,
+                  95,
+                  115,
+                  101,
+                  101,
+                  100
                 ]
               }
             ]
@@ -2000,21 +3586,40 @@
         },
         {
           "name": "token_0_mint",
-          "docs": ["Token_0 mint, the key must smaller than token_1 mint."]
+          "docs": [
+            "Token_0 mint, the key must smaller than token_1 mint."
+          ]
         },
         {
           "name": "token_1_mint",
-          "docs": ["Token_1 mint, the key must grater then token_0 mint."]
+          "docs": [
+            "Token_1 mint, the key must grater then token_0 mint."
+          ]
         },
         {
           "name": "lp_mint",
-          "docs": ["pool lp mint"],
+          "docs": [
+            "pool lp mint"
+          ],
           "writable": true,
           "pda": {
             "seeds": [
               {
                 "kind": "const",
-                "value": [112, 111, 111, 108, 95, 108, 112, 95, 109, 105, 110, 116]
+                "value": [
+                  112,
+                  111,
+                  111,
+                  108,
+                  95,
+                  108,
+                  112,
+                  95,
+                  109,
+                  105,
+                  110,
+                  116
+                ]
               },
               {
                 "kind": "account",
@@ -2025,17 +3630,23 @@
         },
         {
           "name": "payer_token_0",
-          "docs": ["payer token0 account"],
+          "docs": [
+            "payer token0 account"
+          ],
           "writable": true
         },
         {
           "name": "payer_token_1",
-          "docs": ["payer token1 account"],
+          "docs": [
+            "payer token1 account"
+          ],
           "writable": true
         },
         {
           "name": "payer_lp_token",
-          "docs": ["payer lp token account"],
+          "docs": [
+            "payer lp token account"
+          ],
           "writable": true,
           "pda": {
             "seeds": [
@@ -2046,8 +3657,38 @@
               {
                 "kind": "const",
                 "value": [
-                  6, 221, 246, 225, 215, 101, 161, 147, 217, 203, 225, 70, 206, 235, 121, 172, 28,
-                  180, 133, 237, 95, 91, 55, 145, 58, 140, 245, 133, 126, 255, 0, 169
+                  6,
+                  221,
+                  246,
+                  225,
+                  215,
+                  101,
+                  161,
+                  147,
+                  217,
+                  203,
+                  225,
+                  70,
+                  206,
+                  235,
+                  121,
+                  172,
+                  28,
+                  180,
+                  133,
+                  237,
+                  95,
+                  91,
+                  55,
+                  145,
+                  58,
+                  140,
+                  245,
+                  133,
+                  126,
+                  255,
+                  0,
+                  169
                 ]
               },
               {
@@ -2058,8 +3699,38 @@
             "program": {
               "kind": "const",
               "value": [
-                140, 151, 37, 143, 78, 36, 137, 241, 187, 61, 16, 41, 20, 142, 13, 131, 11, 90, 19,
-                153, 218, 255, 16, 132, 4, 142, 123, 216, 219, 233, 248, 89
+                140,
+                151,
+                37,
+                143,
+                78,
+                36,
+                137,
+                241,
+                187,
+                61,
+                16,
+                41,
+                20,
+                142,
+                13,
+                131,
+                11,
+                90,
+                19,
+                153,
+                218,
+                255,
+                16,
+                132,
+                4,
+                142,
+                123,
+                216,
+                219,
+                233,
+                248,
+                89
               ]
             }
           }
@@ -2071,7 +3742,18 @@
             "seeds": [
               {
                 "kind": "const",
-                "value": [112, 111, 111, 108, 95, 118, 97, 117, 108, 116]
+                "value": [
+                  112,
+                  111,
+                  111,
+                  108,
+                  95,
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
               },
               {
                 "kind": "account",
@@ -2091,7 +3773,18 @@
             "seeds": [
               {
                 "kind": "const",
-                "value": [112, 111, 111, 108, 95, 118, 97, 117, 108, 116]
+                "value": [
+                  112,
+                  111,
+                  111,
+                  108,
+                  95,
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
               },
               {
                 "kind": "account",
@@ -2106,19 +3799,35 @@
         },
         {
           "name": "create_pool_fee",
-          "docs": ["create pool fee account"],
+          "docs": [
+            "create pool fee account"
+          ],
           "writable": true,
           "address": "11111111111111111111111111111111"
         },
         {
           "name": "observation_state",
-          "docs": ["an account to store oracle observations"],
+          "docs": [
+            "an account to store oracle observations"
+          ],
           "writable": true,
           "pda": {
             "seeds": [
               {
                 "kind": "const",
-                "value": [111, 98, 115, 101, 114, 118, 97, 116, 105, 111, 110]
+                "value": [
+                  111,
+                  98,
+                  115,
+                  101,
+                  114,
+                  118,
+                  97,
+                  116,
+                  105,
+                  111,
+                  110
+                ]
               },
               {
                 "kind": "account",
@@ -2139,7 +3848,18 @@
             "seeds": [
               {
                 "kind": "const",
-                "value": [112, 101, 114, 109, 105, 115, 115, 105, 111, 110]
+                "value": [
+                  112,
+                  101,
+                  114,
+                  109,
+                  105,
+                  115,
+                  115,
+                  105,
+                  111,
+                  110
+                ]
               },
               {
                 "kind": "account",
@@ -2150,25 +3870,35 @@
         },
         {
           "name": "token_program",
-          "docs": ["Program to create mint account and mint tokens"],
+          "docs": [
+            "Program to create mint account and mint tokens"
+          ],
           "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
         },
         {
           "name": "token_0_program",
-          "docs": ["Spl token program or token program 2022"]
+          "docs": [
+            "Spl token program or token program 2022"
+          ]
         },
         {
           "name": "token_1_program",
-          "docs": ["Spl token program or token program 2022"]
+          "docs": [
+            "Spl token program or token program 2022"
+          ]
         },
         {
           "name": "associated_token_program",
-          "docs": ["Program to create an ATA for receiving position NFT"],
+          "docs": [
+            "Program to create an ATA for receiving position NFT"
+          ],
           "address": "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"
         },
         {
           "name": "system_program",
-          "docs": ["To create a new program account"],
+          "docs": [
+            "To create a new program account"
+          ],
           "address": "11111111111111111111111111111111"
         }
       ],
@@ -2215,11 +3945,22 @@
         "* `minimum_amount_out` -  Minimum amount of output token, prevents excessive slippage",
         ""
       ],
-      "discriminator": [143, 190, 90, 218, 196, 30, 51, 222],
+      "discriminator": [
+        143,
+        190,
+        90,
+        218,
+        196,
+        30,
+        51,
+        222
+      ],
       "accounts": [
         {
           "name": "payer",
-          "docs": ["The user performing the swap"],
+          "docs": [
+            "The user performing the swap"
+          ],
           "signer": true
         },
         {
@@ -2229,8 +3970,33 @@
               {
                 "kind": "const",
                 "value": [
-                  118, 97, 117, 108, 116, 95, 97, 110, 100, 95, 108, 112, 95, 109, 105, 110, 116,
-                  95, 97, 117, 116, 104, 95, 115, 101, 101, 100
+                  118,
+                  97,
+                  117,
+                  108,
+                  116,
+                  95,
+                  97,
+                  110,
+                  100,
+                  95,
+                  108,
+                  112,
+                  95,
+                  109,
+                  105,
+                  110,
+                  116,
+                  95,
+                  97,
+                  117,
+                  116,
+                  104,
+                  95,
+                  115,
+                  101,
+                  101,
+                  100
                 ]
               }
             ]
@@ -2238,53 +4004,81 @@
         },
         {
           "name": "amm_config",
-          "docs": ["The factory state to read protocol fees"]
+          "docs": [
+            "The factory state to read protocol fees"
+          ]
         },
         {
           "name": "pool_state",
-          "docs": ["The program account of the pool in which the swap will be performed"],
+          "docs": [
+            "The program account of the pool in which the swap will be performed"
+          ],
           "writable": true
         },
         {
           "name": "input_token_account",
-          "docs": ["The user token account for input token"],
+          "docs": [
+            "The user token account for input token"
+          ],
           "writable": true
         },
         {
           "name": "output_token_account",
-          "docs": ["The user token account for output token"],
+          "docs": [
+            "The user token account for output token"
+          ],
           "writable": true
         },
         {
           "name": "input_vault",
-          "docs": ["The vault token account for input token"],
+          "docs": [
+            "The vault token account for input token"
+          ],
           "writable": true
         },
         {
           "name": "output_vault",
-          "docs": ["The vault token account for output token"],
+          "docs": [
+            "The vault token account for output token"
+          ],
           "writable": true
         },
         {
           "name": "input_token_program",
-          "docs": ["SPL program for input token transfers"]
+          "docs": [
+            "SPL program for input token transfers"
+          ]
         },
         {
           "name": "output_token_program",
-          "docs": ["SPL program for output token transfers"]
+          "docs": [
+            "SPL program for output token transfers"
+          ]
         },
         {
           "name": "input_token_mint",
-          "docs": ["The mint of input token"]
+          "docs": [
+            "The mint of input token"
+          ]
         },
         {
           "name": "output_token_mint",
-          "docs": ["The mint of output token"]
+          "docs": [
+            "The mint of output token"
+          ]
         },
         {
           "name": "observation_state",
-          "docs": ["The program account for the most recent oracle observation"],
+          "docs": [
+            "The program account for the most recent oracle observation"
+          ],
           "writable": true
+        },
+        {
+          "name": "event_authority"
+        },
+        {
+          "name": "program"
         }
       ],
       "args": [
@@ -2310,11 +4104,22 @@
         "* `amount_out` -  amount of output token",
         ""
       ],
-      "discriminator": [55, 217, 98, 86, 163, 74, 180, 173],
+      "discriminator": [
+        55,
+        217,
+        98,
+        86,
+        163,
+        74,
+        180,
+        173
+      ],
       "accounts": [
         {
           "name": "payer",
-          "docs": ["The user performing the swap"],
+          "docs": [
+            "The user performing the swap"
+          ],
           "signer": true
         },
         {
@@ -2324,8 +4129,33 @@
               {
                 "kind": "const",
                 "value": [
-                  118, 97, 117, 108, 116, 95, 97, 110, 100, 95, 108, 112, 95, 109, 105, 110, 116,
-                  95, 97, 117, 116, 104, 95, 115, 101, 101, 100
+                  118,
+                  97,
+                  117,
+                  108,
+                  116,
+                  95,
+                  97,
+                  110,
+                  100,
+                  95,
+                  108,
+                  112,
+                  95,
+                  109,
+                  105,
+                  110,
+                  116,
+                  95,
+                  97,
+                  117,
+                  116,
+                  104,
+                  95,
+                  115,
+                  101,
+                  101,
+                  100
                 ]
               }
             ]
@@ -2333,53 +4163,81 @@
         },
         {
           "name": "amm_config",
-          "docs": ["The factory state to read protocol fees"]
+          "docs": [
+            "The factory state to read protocol fees"
+          ]
         },
         {
           "name": "pool_state",
-          "docs": ["The program account of the pool in which the swap will be performed"],
+          "docs": [
+            "The program account of the pool in which the swap will be performed"
+          ],
           "writable": true
         },
         {
           "name": "input_token_account",
-          "docs": ["The user token account for input token"],
+          "docs": [
+            "The user token account for input token"
+          ],
           "writable": true
         },
         {
           "name": "output_token_account",
-          "docs": ["The user token account for output token"],
+          "docs": [
+            "The user token account for output token"
+          ],
           "writable": true
         },
         {
           "name": "input_vault",
-          "docs": ["The vault token account for input token"],
+          "docs": [
+            "The vault token account for input token"
+          ],
           "writable": true
         },
         {
           "name": "output_vault",
-          "docs": ["The vault token account for output token"],
+          "docs": [
+            "The vault token account for output token"
+          ],
           "writable": true
         },
         {
           "name": "input_token_program",
-          "docs": ["SPL program for input token transfers"]
+          "docs": [
+            "SPL program for input token transfers"
+          ]
         },
         {
           "name": "output_token_program",
-          "docs": ["SPL program for output token transfers"]
+          "docs": [
+            "SPL program for output token transfers"
+          ]
         },
         {
           "name": "input_token_mint",
-          "docs": ["The mint of input token"]
+          "docs": [
+            "The mint of input token"
+          ]
         },
         {
           "name": "output_token_mint",
-          "docs": ["The mint of output token"]
+          "docs": [
+            "The mint of output token"
+          ]
         },
         {
           "name": "observation_state",
-          "docs": ["The program account for the most recent oracle observation"],
+          "docs": [
+            "The program account for the most recent oracle observation"
+          ],
           "writable": true
+        },
+        {
+          "name": "event_authority"
+        },
+        {
+          "name": "program"
         }
       ],
       "args": [
@@ -2419,17 +4277,30 @@
         "* `param`- The value can be 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 10..=14, otherwise will report a error",
         ""
       ],
-      "discriminator": [49, 60, 174, 136, 154, 28, 116, 200],
+      "discriminator": [
+        49,
+        60,
+        174,
+        136,
+        154,
+        28,
+        116,
+        200
+      ],
       "accounts": [
         {
           "name": "owner",
-          "docs": ["The amm config owner or admin"],
+          "docs": [
+            "The amm config owner or admin"
+          ],
           "signer": true,
           "address": "11111111111111111111111111111111"
         },
         {
           "name": "amm_config",
-          "docs": ["Amm config account to be changed"],
+          "docs": [
+            "Amm config account to be changed"
+          ],
           "writable": true
         }
       ],
@@ -2455,7 +4326,16 @@
         "* `status` - The value of status",
         ""
       ],
-      "discriminator": [130, 87, 108, 6, 46, 224, 117, 123],
+      "discriminator": [
+        130,
+        87,
+        108,
+        6,
+        46,
+        224,
+        117,
+        123
+      ],
       "accounts": [
         {
           "name": "authority",
@@ -2487,11 +4367,22 @@
         "* `minimum_token_1_amount` -  Minimum amount of token 1 to receive, prevents excessive slippage",
         ""
       ],
-      "discriminator": [183, 18, 70, 156, 148, 109, 161, 34],
+      "discriminator": [
+        183,
+        18,
+        70,
+        156,
+        148,
+        109,
+        161,
+        34
+      ],
       "accounts": [
         {
           "name": "owner",
-          "docs": ["Pays to mint the position"],
+          "docs": [
+            "Pays to mint the position"
+          ],
           "signer": true
         },
         {
@@ -2501,8 +4392,33 @@
               {
                 "kind": "const",
                 "value": [
-                  118, 97, 117, 108, 116, 95, 97, 110, 100, 95, 108, 112, 95, 109, 105, 110, 116,
-                  95, 97, 117, 116, 104, 95, 115, 101, 101, 100
+                  118,
+                  97,
+                  117,
+                  108,
+                  116,
+                  95,
+                  97,
+                  110,
+                  100,
+                  95,
+                  108,
+                  112,
+                  95,
+                  109,
+                  105,
+                  110,
+                  116,
+                  95,
+                  97,
+                  117,
+                  116,
+                  104,
+                  95,
+                  115,
+                  101,
+                  101,
+                  100
                 ]
               }
             ]
@@ -2510,61 +4426,91 @@
         },
         {
           "name": "pool_state",
-          "docs": ["Pool state account"],
+          "docs": [
+            "Pool state account"
+          ],
           "writable": true
         },
         {
           "name": "owner_lp_token",
-          "docs": ["Owner lp token account"],
+          "docs": [
+            "Owner lp token account"
+          ],
           "writable": true
         },
         {
           "name": "token_0_account",
-          "docs": ["The token account for receive token_0,"],
+          "docs": [
+            "The token account for receive token_0,"
+          ],
           "writable": true
         },
         {
           "name": "token_1_account",
-          "docs": ["The token account for receive token_1"],
+          "docs": [
+            "The token account for receive token_1"
+          ],
           "writable": true
         },
         {
           "name": "token_0_vault",
-          "docs": ["The address that holds pool tokens for token_0"],
+          "docs": [
+            "The address that holds pool tokens for token_0"
+          ],
           "writable": true
         },
         {
           "name": "token_1_vault",
-          "docs": ["The address that holds pool tokens for token_1"],
+          "docs": [
+            "The address that holds pool tokens for token_1"
+          ],
           "writable": true
         },
         {
           "name": "token_program",
-          "docs": ["token Program"],
+          "docs": [
+            "token Program"
+          ],
           "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
         },
         {
           "name": "token_program_2022",
-          "docs": ["Token program 2022"],
+          "docs": [
+            "Token program 2022"
+          ],
           "address": "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"
         },
         {
           "name": "vault_0_mint",
-          "docs": ["The mint of token_0 vault"]
+          "docs": [
+            "The mint of token_0 vault"
+          ]
         },
         {
           "name": "vault_1_mint",
-          "docs": ["The mint of token_1 vault"]
+          "docs": [
+            "The mint of token_1 vault"
+          ]
         },
         {
           "name": "lp_mint",
-          "docs": ["Pool lp token mint"],
+          "docs": [
+            "Pool lp token mint"
+          ],
           "writable": true
         },
         {
           "name": "memo_program",
-          "docs": ["memo program"],
+          "docs": [
+            "memo program"
+          ],
           "address": "MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr"
+        },
+        {
+          "name": "event_authority"
+        },
+        {
+          "name": "program"
         }
       ],
       "args": [
@@ -2586,41 +4532,161 @@
   "accounts": [
     {
       "name": "AmmConfig",
-      "discriminator": [218, 244, 33, 104, 203, 203, 43, 111]
+      "discriminator": [
+        218,
+        244,
+        33,
+        104,
+        203,
+        203,
+        43,
+        111
+      ]
     },
     {
       "name": "CreatorFeeShare",
-      "discriminator": [30, 235, 98, 252, 26, 197, 66, 86]
+      "discriminator": [
+        30,
+        235,
+        98,
+        252,
+        26,
+        197,
+        66,
+        86
+      ]
     },
     {
       "name": "ObservationState",
-      "discriminator": [122, 174, 197, 53, 129, 9, 165, 132]
+      "discriminator": [
+        122,
+        174,
+        197,
+        53,
+        129,
+        9,
+        165,
+        132
+      ]
     },
     {
       "name": "Permission",
-      "discriminator": [224, 83, 28, 79, 10, 253, 161, 28]
+      "discriminator": [
+        224,
+        83,
+        28,
+        79,
+        10,
+        253,
+        161,
+        28
+      ]
     },
     {
       "name": "PoolState",
-      "discriminator": [247, 237, 227, 245, 215, 195, 222, 70]
+      "discriminator": [
+        247,
+        237,
+        227,
+        245,
+        215,
+        195,
+        222,
+        70
+      ]
+    },
+    {
+      "name": "ReferralVault",
+      "discriminator": [
+        220,
+        195,
+        105,
+        198,
+        64,
+        73,
+        75,
+        240
+      ]
     },
     {
       "name": "SupportMintAssociated",
-      "discriminator": [134, 40, 183, 79, 12, 112, 162, 53]
+      "discriminator": [
+        134,
+        40,
+        183,
+        79,
+        12,
+        112,
+        162,
+        53
+      ]
     }
   ],
   "events": [
     {
       "name": "LpChangeEvent",
-      "discriminator": [121, 163, 205, 201, 57, 218, 117, 60]
+      "discriminator": [
+        121,
+        163,
+        205,
+        201,
+        57,
+        218,
+        117,
+        60
+      ]
+    },
+    {
+      "name": "ReferralClaimed",
+      "discriminator": [
+        195,
+        109,
+        77,
+        196,
+        134,
+        226,
+        78,
+        108
+      ]
+    },
+    {
+      "name": "ReferralFee",
+      "discriminator": [
+        111,
+        129,
+        188,
+        137,
+        159,
+        77,
+        163,
+        50
+      ]
     },
     {
       "name": "SwapEvent",
-      "discriminator": [64, 198, 205, 232, 38, 8, 113, 226]
+      "discriminator": [
+        64,
+        198,
+        205,
+        232,
+        38,
+        8,
+        113,
+        226
+      ]
     },
     {
       "name": "SwapFeesV1",
-      "discriminator": [199, 3, 11, 188, 36, 121, 207, 192]
+      "discriminator": [
+        199,
+        3,
+        11,
+        188,
+        36,
+        121,
+        207,
+        192
+      ]
     }
   ],
   "errors": [
@@ -2747,7 +4813,7 @@
     {
       "code": 6024,
       "name": "HolderRewardsNeedSolQuote",
-      "msg": "A permissionless Holder Rewards pool must be quoted in SOL"
+      "msg": "A permissionless Holder Rewards pool must be quoted in SOL, or in a token whose rewards distributor exists"
     },
     {
       "code": 6025,
@@ -2773,63 +4839,90 @@
       "code": 6029,
       "name": "HolderRewardsNeedDistributor",
       "msg": "A Holder Rewards pool needs its deep-rewards distributor to exist first"
+    },
+    {
+      "code": 6030,
+      "name": "ReferralShareAboveCap",
+      "msg": "Referral share is above the 50% ceiling of DEEP's protocol fee"
     }
   ],
   "types": [
     {
       "name": "AmmConfig",
-      "docs": ["Holds the current owner of the factory"],
+      "docs": [
+        "Holds the current owner of the factory"
+      ],
       "type": {
         "kind": "struct",
         "fields": [
           {
             "name": "bump",
-            "docs": ["Bump to identify PDA"],
+            "docs": [
+              "Bump to identify PDA"
+            ],
             "type": "u8"
           },
           {
             "name": "disable_create_pool",
-            "docs": ["Status to control if new pool can be create"],
+            "docs": [
+              "Status to control if new pool can be create"
+            ],
             "type": "bool"
           },
           {
             "name": "index",
-            "docs": ["Config index"],
+            "docs": [
+              "Config index"
+            ],
             "type": "u16"
           },
           {
             "name": "trade_fee_rate",
-            "docs": ["The trade fee, denominated in hundredths of a bip (10^-6)"],
+            "docs": [
+              "The trade fee, denominated in hundredths of a bip (10^-6)"
+            ],
             "type": "u64"
           },
           {
             "name": "protocol_fee_rate",
-            "docs": ["The protocol fee"],
+            "docs": [
+              "The protocol fee"
+            ],
             "type": "u64"
           },
           {
             "name": "fund_fee_rate",
-            "docs": ["The fund fee, denominated in hundredths of a bip (10^-6)"],
+            "docs": [
+              "The fund fee, denominated in hundredths of a bip (10^-6)"
+            ],
             "type": "u64"
           },
           {
             "name": "create_pool_fee",
-            "docs": ["Fee for create a new pool"],
+            "docs": [
+              "Fee for create a new pool"
+            ],
             "type": "u64"
           },
           {
             "name": "protocol_owner",
-            "docs": ["Address of the protocol fee owner"],
+            "docs": [
+              "Address of the protocol fee owner"
+            ],
             "type": "pubkey"
           },
           {
             "name": "fund_owner",
-            "docs": ["Address of the fund fee owner"],
+            "docs": [
+              "Address of the fund fee owner"
+            ],
             "type": "pubkey"
           },
           {
             "name": "creator_fee_rate",
-            "docs": ["The pool creator fee, denominated in hundredths of a bip (10^-6)"],
+            "docs": [
+              "The pool creator fee, denominated in hundredths of a bip (10^-6)"
+            ],
             "type": "u64"
           },
           {
@@ -2853,7 +4946,10 @@
           {
             "name": "padding0",
             "type": {
-              "array": ["u8", 7]
+              "array": [
+                "u8",
+                7
+              ]
             }
           },
           {
@@ -2888,10 +4984,24 @@
             "type": "u64"
           },
           {
+            "name": "referral_share_bps",
+            "docs": [
+              "DEEP (docs/REFERRALS.md): the referrer's share of DEEP's protocol fee on a V1 swap",
+              "that names a referral vault, bps of DEEP's fee (not a trader fee), at most",
+              "`MAX_REFERRAL_SHARE_BPS` (50%). Carved out of the padding: 0 on configs written before."
+            ],
+            "type": "u64"
+          },
+          {
             "name": "padding",
-            "docs": ["padding"],
+            "docs": [
+              "padding"
+            ],
             "type": {
-              "array": ["u64", 8]
+              "array": [
+                "u64",
+                7
+              ]
             }
           }
         ]
@@ -2925,17 +5035,23 @@
         "fields": [
           {
             "name": "bump",
-            "docs": ["Bump to identify PDA"],
+            "docs": [
+              "Bump to identify PDA"
+            ],
             "type": "u8"
           },
           {
             "name": "creator",
-            "docs": ["The pool creator this share rate applies to"],
+            "docs": [
+              "The pool creator this share rate applies to"
+            ],
             "type": "pubkey"
           },
           {
             "name": "amm_config",
-            "docs": ["The amm config this share rate applies to"],
+            "docs": [
+              "The amm config this share rate applies to"
+            ],
             "type": "pubkey"
           },
           {
@@ -2948,9 +5064,14 @@
           },
           {
             "name": "padding",
-            "docs": ["padding"],
+            "docs": [
+              "padding"
+            ],
             "type": {
-              "array": ["u64", 8]
+              "array": [
+                "u64",
+                8
+              ]
             }
           }
         ]
@@ -2958,7 +5079,9 @@
     },
     {
       "name": "LpChangeEvent",
-      "docs": ["Emitted when deposit and withdraw"],
+      "docs": [
+        "Emitted when deposit and withdraw"
+      ],
       "type": {
         "kind": "struct",
         "fields": [
@@ -2972,22 +5095,30 @@
           },
           {
             "name": "token_0_vault_before",
-            "docs": ["pool vault sub trade fees"],
+            "docs": [
+              "pool vault sub trade fees"
+            ],
             "type": "u64"
           },
           {
             "name": "token_1_vault_before",
-            "docs": ["pool vault sub trade fees"],
+            "docs": [
+              "pool vault sub trade fees"
+            ],
             "type": "u64"
           },
           {
             "name": "token_0_amount",
-            "docs": ["calculate result without transfer fee"],
+            "docs": [
+              "calculate result without transfer fee"
+            ],
             "type": "u64"
           },
           {
             "name": "token_1_amount",
-            "docs": ["calculate result without transfer fee"],
+            "docs": [
+              "calculate result without transfer fee"
+            ],
             "type": "u64"
           },
           {
@@ -3007,7 +5138,9 @@
     },
     {
       "name": "Observation",
-      "docs": ["The element of observations in ObservationState"],
+      "docs": [
+        "The element of observations in ObservationState"
+      ],
       "serialization": "bytemuckunsafe",
       "repr": {
         "kind": "c",
@@ -3018,7 +5151,9 @@
         "fields": [
           {
             "name": "block_timestamp",
-            "docs": ["The block timestamp of the observation"],
+            "docs": [
+              "The block timestamp of the observation"
+            ],
             "type": "u64"
           },
           {
@@ -3050,12 +5185,16 @@
         "fields": [
           {
             "name": "initialized",
-            "docs": ["Whether the ObservationState is initialized"],
+            "docs": [
+              "Whether the ObservationState is initialized"
+            ],
             "type": "bool"
           },
           {
             "name": "observation_index",
-            "docs": ["the most-recently updated index of the observations array"],
+            "docs": [
+              "the most-recently updated index of the observations array"
+            ],
             "type": "u16"
           },
           {
@@ -3064,7 +5203,9 @@
           },
           {
             "name": "observations",
-            "docs": ["observation array"],
+            "docs": [
+              "observation array"
+            ],
             "type": {
               "array": [
                 {
@@ -3078,14 +5219,21 @@
           },
           {
             "name": "last_update_timestamp",
-            "docs": ["the last update timestamp"],
+            "docs": [
+              "the last update timestamp"
+            ],
             "type": "u64"
           },
           {
             "name": "padding",
-            "docs": ["padding for feature update"],
+            "docs": [
+              "padding for feature update"
+            ],
             "type": {
-              "array": ["u64", 3]
+              "array": [
+                "u64",
+                3
+              ]
             }
           }
         ]
@@ -3093,20 +5241,29 @@
     },
     {
       "name": "Permission",
-      "docs": ["Holds the current owner of the factory"],
+      "docs": [
+        "Holds the current owner of the factory"
+      ],
       "type": {
         "kind": "struct",
         "fields": [
           {
             "name": "authority",
-            "docs": ["authority"],
+            "docs": [
+              "authority"
+            ],
             "type": "pubkey"
           },
           {
             "name": "padding",
-            "docs": ["padding"],
+            "docs": [
+              "padding"
+            ],
             "type": {
-              "array": ["u64", 30]
+              "array": [
+                "u64",
+                30
+              ]
             }
           }
         ]
@@ -3124,22 +5281,30 @@
         "fields": [
           {
             "name": "amm_config",
-            "docs": ["Which config the pool belongs"],
+            "docs": [
+              "Which config the pool belongs"
+            ],
             "type": "pubkey"
           },
           {
             "name": "pool_creator",
-            "docs": ["pool creator"],
+            "docs": [
+              "pool creator"
+            ],
             "type": "pubkey"
           },
           {
             "name": "token_0_vault",
-            "docs": ["Token A"],
+            "docs": [
+              "Token A"
+            ],
             "type": "pubkey"
           },
           {
             "name": "token_1_vault",
-            "docs": ["Token B"],
+            "docs": [
+              "Token B"
+            ],
             "type": "pubkey"
           },
           {
@@ -3152,27 +5317,37 @@
           },
           {
             "name": "token_0_mint",
-            "docs": ["Mint information for token A"],
+            "docs": [
+              "Mint information for token A"
+            ],
             "type": "pubkey"
           },
           {
             "name": "token_1_mint",
-            "docs": ["Mint information for token B"],
+            "docs": [
+              "Mint information for token B"
+            ],
             "type": "pubkey"
           },
           {
             "name": "token_0_program",
-            "docs": ["token_0 program"],
+            "docs": [
+              "token_0 program"
+            ],
             "type": "pubkey"
           },
           {
             "name": "token_1_program",
-            "docs": ["token_1 program"],
+            "docs": [
+              "token_1 program"
+            ],
             "type": "pubkey"
           },
           {
             "name": "observation_key",
-            "docs": ["observation account to store oracle data"],
+            "docs": [
+              "observation account to store oracle data"
+            ],
             "type": "pubkey"
           },
           {
@@ -3195,7 +5370,9 @@
           },
           {
             "name": "mint_0_decimals",
-            "docs": ["mint0 and mint1 decimals"],
+            "docs": [
+              "mint0 and mint1 decimals"
+            ],
             "type": "u8"
           },
           {
@@ -3204,12 +5381,16 @@
           },
           {
             "name": "lp_supply",
-            "docs": ["True circulating supply without burns and lock ups"],
+            "docs": [
+              "True circulating supply without burns and lock ups"
+            ],
             "type": "u64"
           },
           {
             "name": "protocol_fees_token_0",
-            "docs": ["The amounts of token_0 and token_1 that are owed to the liquidity provider."],
+            "docs": [
+              "The amounts of token_0 and token_1 that are owed to the liquidity provider."
+            ],
             "type": "u64"
           },
           {
@@ -3226,12 +5407,16 @@
           },
           {
             "name": "open_time",
-            "docs": ["The timestamp allowed for swap in the pool."],
+            "docs": [
+              "The timestamp allowed for swap in the pool."
+            ],
             "type": "u64"
           },
           {
             "name": "recent_epoch",
-            "docs": ["recent epoch"],
+            "docs": [
+              "recent epoch"
+            ],
             "type": "u64"
           },
           {
@@ -3251,7 +5436,10 @@
           {
             "name": "padding1",
             "type": {
-              "array": ["u8", 6]
+              "array": [
+                "u8",
+                6
+              ]
             }
           },
           {
@@ -3282,7 +5470,10 @@
           {
             "name": "padding2",
             "type": {
-              "array": ["u8", 6]
+              "array": [
+                "u8",
+                6
+              ]
             }
           },
           {
@@ -3297,34 +5488,165 @@
           },
           {
             "name": "padding",
-            "docs": ["padding for future updates"],
+            "docs": [
+              "padding for future updates"
+            ],
             "type": {
-              "array": ["u64", 26]
+              "array": [
+                "u64",
+                26
+              ]
             }
           }
         ]
       }
     },
     {
+      "name": "ReferralClaimed",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "referrer",
+            "type": "pubkey"
+          },
+          {
+            "name": "mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "amount",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "ReferralFee",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "pool_id",
+            "type": "pubkey"
+          },
+          {
+            "name": "referrer",
+            "type": "pubkey"
+          },
+          {
+            "name": "trader",
+            "type": "pubkey"
+          },
+          {
+            "name": "quote_mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "is_buy",
+            "type": "bool"
+          },
+          {
+            "name": "protocol_fee",
+            "docs": [
+              "DEEP's whole protocol fee of the swap, quote token."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "amount",
+            "docs": [
+              "The referrer's part; `protocol_fee - amount` stays DEEP's."
+            ],
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "ReferralVault",
+      "docs": [
+        "DEEP (docs/REFERRALS.md): one referrer's accrued share of DEEP's protocol fee in one quote",
+        "token. The tokens sit in `token_account` (a token account owned by this PDA, at the PDA",
+        "`[REFERRAL_TOKEN_SEED, referral_vault]`), and only the referrer can move them",
+        "(`claim_referral_vault`) or close both (`close_referral_vault`). Approved partners only (owner",
+        "decisions 2026-10-12 and 2026-10-16): it earns only while the referrer's deep-curve",
+        "`Referral` is approved, the one approval for both venues; revoking never touches what the",
+        "vault already holds."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "referrer",
+            "type": "pubkey"
+          },
+          {
+            "name": "mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "token_account",
+            "type": "pubkey"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          },
+          {
+            "name": "reserved",
+            "docs": [
+              "Unused since 2026-10-16 (was the vault's own approval flag; the approval now lives in",
+              "the referrer's deep-curve `Referral`). Kept so the layout and `EARNED_OFFSET` stay put."
+            ],
+            "type": "bool"
+          },
+          {
+            "name": "earned_total",
+            "docs": [
+              "Credited by swaps since creation, base units (reporting only)."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "claimed_total",
+            "docs": [
+              "Paid out by claims since creation, base units (reporting only)."
+            ],
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
       "name": "SupportMintAssociated",
-      "docs": ["Holds the current owner of the factory"],
+      "docs": [
+        "Holds the current owner of the factory"
+      ],
       "type": {
         "kind": "struct",
         "fields": [
           {
             "name": "bump",
-            "docs": ["Bump to identify PDA"],
+            "docs": [
+              "Bump to identify PDA"
+            ],
             "type": "u8"
           },
           {
             "name": "mint",
-            "docs": ["Address of the supported token22 mint"],
+            "docs": [
+              "Address of the supported token22 mint"
+            ],
             "type": "pubkey"
           },
           {
             "name": "padding",
             "type": {
-              "array": ["u64", 8]
+              "array": [
+                "u64",
+                8
+              ]
             }
           }
         ]
@@ -3332,7 +5654,9 @@
     },
     {
       "name": "SwapEvent",
-      "docs": ["Emitted when swap"],
+      "docs": [
+        "Emitted when swap"
+      ],
       "type": {
         "kind": "struct",
         "fields": [
@@ -3342,22 +5666,30 @@
           },
           {
             "name": "input_vault_before",
-            "docs": ["pool vault sub trade fees"],
+            "docs": [
+              "pool vault sub trade fees"
+            ],
             "type": "u64"
           },
           {
             "name": "output_vault_before",
-            "docs": ["pool vault sub trade fees"],
+            "docs": [
+              "pool vault sub trade fees"
+            ],
             "type": "u64"
           },
           {
             "name": "input_amount",
-            "docs": ["calculate result without transfer fee"],
+            "docs": [
+              "calculate result without transfer fee"
+            ],
             "type": "u64"
           },
           {
             "name": "output_amount",
-            "docs": ["calculate result without transfer fee"],
+            "docs": [
+              "calculate result without transfer fee"
+            ],
             "type": "u64"
           },
           {
@@ -3386,7 +5718,9 @@
           },
           {
             "name": "creator_fee",
-            "docs": ["Amount of fee tokens going to creator"],
+            "docs": [
+              "Amount of fee tokens going to creator"
+            ],
             "type": "u64"
           },
           {
@@ -3422,12 +5756,16 @@
           },
           {
             "name": "quote_mint",
-            "docs": ["The token all three fee amounts are in."],
+            "docs": [
+              "The token all three fee amounts are in."
+            ],
             "type": "pubkey"
           },
           {
             "name": "lp_fee",
-            "docs": ["Stays in the pool as reserve (liquidity providers)."],
+            "docs": [
+              "Stays in the pool as reserve (liquidity providers)."
+            ],
             "type": "u64"
           },
           {
@@ -3448,7 +5786,9 @@
           },
           {
             "name": "reward_model",
-            "docs": ["0 Standard, 1 Creator, 2 Holder."],
+            "docs": [
+              "0 Standard, 1 Creator, 2 Holder."
+            ],
             "type": "u8"
           }
         ]

@@ -1423,6 +1423,157 @@ fn unsupported_reward_mints_are_refused() {
     assert!(env.send(ix, &[&r]).is_err());
 }
 
+/// Writes a deep-curve `BondingCurve` (docs/MULTI_QUOTE.md section 2 layout) at `key`, owned
+/// by `owner`, for `mint`; `quote` = Some(q) writes a 236-byte v4 (token-quoted) curve, None a
+/// 196-byte SOL curve. deep-curve's own instruction is not needed: deep-rewards reads the
+/// account by offset only (deep-curve's tests run the real `create_token_v2` path).
+fn put_curve(env: &mut Env, key: Pubkey, owner: Pubkey, mint: &Pubkey, quote: Option<&Pubkey>) {
+    let len = if quote.is_some() { deep_rewards::BONDING_CURVE_V4_SIZE } else { 196 };
+    let mut data = vec![0u8; len];
+    data[..8].copy_from_slice(&deep_rewards::BONDING_CURVE_DISCRIMINATOR);
+    data[8..40].copy_from_slice(mint.as_ref());
+    if let Some(q) = quote {
+        data[196..228].copy_from_slice(q.as_ref());
+    }
+    let lamports = env.rent(data.len());
+    env.svm
+        .set_account(
+            key,
+            solana_account::Account {
+                lamports,
+                data,
+                owner,
+                executable: false,
+                rent_epoch: 0,
+            },
+        )
+        .unwrap();
+}
+
+fn curve_pda(mint: &Pubkey) -> Pubkey {
+    Pubkey::find_program_address(
+        &[deep_rewards::BONDING_CURVE_SEED, mint.as_ref()],
+        &deep_rewards::DEEP_CURVE_PROGRAM_ID,
+    )
+    .0
+}
+
+/// Multi-quote curves (docs/MULTI_QUOTE.md section 6, security review M-2): anyone may create
+/// the distributor of (token, quote) only when the token was launched on deep-curve with that
+/// quote (its `BondingCurve` PDA, owned by deep-curve, v4, quote at byte 196). An arbitrary
+/// mint, a SOL curve's token, a curve with another quote, another token's curve or a fake
+/// account are refused; every other case still needs the admin or root authority.
+#[test]
+fn init_distributor_is_permissionless_only_for_a_deep_curve_token_on_that_quote() {
+    let mut env = Env::new(vec![]);
+    let token = Keypair::new();
+    env.create_mint(&token, TOKEN, 6, false);
+    let deep = Keypair::new();
+    env.create_mint(&deep, TOKEN, 6, false);
+    let other = Keypair::new();
+    env.create_mint(&other, TOKEN, 6, false);
+    let stranger = env.user(SOL);
+    let d = Dist {
+        mint: token.pubkey(),
+        reward_mint: deep.pubkey(),
+        program: TOKEN,
+    };
+    let with = |env: &Env, d: &Dist, c: Option<Pubkey>| {
+        let mut ix = env.ix_init_distributor(&stranger.pubkey(), d);
+        if let Some(c) = c {
+            ix.accounts.push(AccountMeta::new_readonly(c, false));
+        }
+        ix
+    };
+    let unauthorized = Err(err(RewardsError::Unauthorized));
+    let cp = curve_pda(&token.pubkey());
+    let curve_owner = deep_rewards::DEEP_CURVE_PROGRAM_ID;
+
+    // an arbitrary mint (no curve): refused, with or without the (empty) account
+    let ix = with(&env, &d, None);
+    assert_eq!(env.send(ix, &[&stranger]).map(|_| ()), unauthorized);
+    let ix = with(&env, &d, Some(cp));
+    assert_eq!(env.send(ix, &[&stranger]).map(|_| ()), unauthorized, "no curve");
+
+    // a deep-curve QuoteConfig for the reward mint is no longer enough (the old rule)
+    let qc = Pubkey::find_program_address(
+        &[b"quote_config", deep.pubkey().as_ref()],
+        &curve_owner,
+    )
+    .0;
+    put_curve(&mut env, qc, curve_owner, &token.pubkey(), Some(&deep.pubkey()));
+    let ix = with(&env, &d, Some(qc));
+    assert_eq!(env.send(ix, &[&stranger]).map(|_| ()), unauthorized, "QuoteConfig address");
+
+    // a SOL curve's token (196-byte curve)
+    put_curve(&mut env, cp, curve_owner, &token.pubkey(), None);
+    let ix = with(&env, &d, Some(cp));
+    assert_eq!(env.send(ix, &[&stranger]).map(|_| ()), unauthorized, "SOL curve");
+
+    // a curve with a different quote
+    put_curve(&mut env, cp, curve_owner, &token.pubkey(), Some(&other.pubkey()));
+    let ix = with(&env, &d, Some(cp));
+    assert_eq!(env.send(ix, &[&stranger]).map(|_| ()), unauthorized, "other quote");
+
+    // a fake: the right data at the right address, owned by another program
+    put_curve(&mut env, cp, deep_rewards::ID, &token.pubkey(), Some(&deep.pubkey()));
+    let ix = with(&env, &d, Some(cp));
+    assert_eq!(env.send(ix, &[&stranger]).map(|_| ()), unauthorized, "fake owner");
+
+    // a deep-curve-owned account with the right data at the WRONG address
+    let wrong = Pubkey::new_unique();
+    put_curve(&mut env, wrong, curve_owner, &token.pubkey(), Some(&deep.pubkey()));
+    let ix = with(&env, &d, Some(wrong));
+    assert_eq!(env.send(ix, &[&stranger]).map(|_| ()), unauthorized, "wrong PDA");
+
+    // another token's real DEEP curve does not open this token's distributor
+    let oc = curve_pda(&other.pubkey());
+    put_curve(&mut env, oc, curve_owner, &other.pubkey(), Some(&deep.pubkey()));
+    let ix = with(&env, &d, Some(oc));
+    assert_eq!(env.send(ix, &[&stranger]).map(|_| ()), unauthorized, "other token's curve");
+
+    // and a DEEP curve never makes a different reward mint permissionless (SOL here)
+    put_curve(&mut env, cp, curve_owner, &token.pubkey(), Some(&deep.pubkey()));
+    let ix = with(
+        &env,
+        &Dist {
+            mint: token.pubkey(),
+            reward_mint: NATIVE_MINT,
+            program: TOKEN,
+        },
+        Some(cp),
+    );
+    assert_eq!(env.send(ix, &[&stranger]).map(|_| ()), unauthorized, "SOL reward on a DEEP curve");
+
+    // the token's real DEEP curve: accepted, the stranger pays, the distributor is a normal one
+    let s0 = env.lamports(&stranger.pubkey());
+    let ix = with(&env, &d, Some(cp));
+    env.send(ix, &[&stranger]).expect("permissionless init for a DEEP-quoted curve's token");
+    let dist = env.distributor(&d);
+    assert_eq!((dist.mint, dist.reward_mint), (token.pubkey(), deep.pubkey()));
+    assert_eq!(dist.token_vault, d.token_vault());
+    assert_eq!(dist.vault_reserve, 0);
+    assert!(env.svm.get_account(&d.token_vault()).is_some(), "vault ATA created");
+    assert!(env.lamports(&stranger.pubkey()) < s0, "the caller paid the rent");
+    // once only
+    let ix = with(&env, &d, Some(cp));
+    assert!(env.send(ix, &[&stranger]).is_err());
+    // it works like any distributor: deposits, a root, a claim that drains it exactly
+    env.deposit(&d, 7_000);
+    let holder = env.user(SOL);
+    let (root, total, proofs) = tree(&d, &[(holder.pubkey(), 7_000)]);
+    env.propose(&d, root, total, 100).unwrap();
+    env.claim(&holder, &d, 7_000, proofs[&holder.pubkey()].clone()).unwrap();
+    assert_eq!(env.token_amount(&d.token_vault()), 0);
+
+    // the admin path is unchanged for any mint (no curve needed)
+    env.init_distributor(&Dist {
+        mint: token.pubkey(),
+        reward_mint: other.pubkey(),
+        program: TOKEN,
+    });
+}
+
 #[test]
 fn account_sizes_match_the_sdk() {
     assert_eq!(8 + RewardsConfig::INIT_SPACE, 390);

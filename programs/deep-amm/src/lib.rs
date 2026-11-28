@@ -8,6 +8,43 @@ use anchor_lang::prelude::*;
 use instructions::*;
 pub use states::CreatorFeeOn;
 
+/// DEEP: emits an Anchor event a second time as a self-CPI (Anchor's `event-cpi` channel): an
+/// instruction of this program whose data is `EVENT_IX_TAG_LE ‖ discriminator ‖ borsh(event)`,
+/// signed by the `["__event_authority"]` PDA. The runtime records inner instructions in full,
+/// so unlike the `Program data:` log line (cut at ~10 kB per transaction) this copy is never
+/// lost. Every `emit!` of this program is paired with one of these, in the same order, so the
+/// two channels number a transaction's events identically. `event_authority` is the account
+/// `#[event_cpi]` adds to the instruction's accounts.
+pub fn emit_event_cpi<E: anchor_lang::Event>(
+    event: &E,
+    event_authority: &AccountInfo<'_>,
+) -> Result<()> {
+    let mut data = anchor_lang::event::EVENT_IX_TAG_LE.to_vec();
+    data.extend_from_slice(&event.data());
+    let ix = anchor_lang::solana_program::instruction::Instruction::new_with_bytes(
+        crate::ID,
+        &data,
+        vec![AccountMeta::new_readonly(*event_authority.key, true)],
+    );
+    anchor_lang::solana_program::program::invoke_signed(
+        &ix,
+        &[event_authority.clone()],
+        &[&[b"__event_authority", &[crate::EVENT_AUTHORITY_AND_BUMP.1]]],
+    )
+    .map_err(Into::into)
+}
+
+/// DEEP: `emit!` (the log line) AND the same event through `emit_event_cpi`. `$ctx` is the
+/// instruction's `Context`; its accounts carry `event_authority` (`#[event_cpi]`).
+#[macro_export]
+macro_rules! emit_both {
+    ($ctx:expr, $event:expr) => {{
+        let __event = $event;
+        anchor_lang::emit!(__event);
+        $crate::emit_event_cpi(&__event, &$ctx.accounts.event_authority.to_account_info())?;
+    }};
+}
+
 #[cfg(not(feature = "no-entrypoint"))]
 solana_security_txt::security_txt! {
     name: "deep-amm",
@@ -145,6 +182,16 @@ pub mod deep_keys {
         }
     }
 
+    /// Multi-quote curves (docs/MULTI_QUOTE.md section 4): the create-pool fee is waived for
+    /// deep-curve's graduation payer on a pair with NO WSOL side, i.e. the graduation of a
+    /// curve quoted in a token (DEEP, USDC, ...). That curve raised no SOL; the fee would go
+    /// from DEEP's migration fee to DEEP's own fee vault anyway. A SOL graduation (a WSOL
+    /// side) and every other pool creation pay exactly as before.
+    pub fn create_pool_fee_waived(payer: &Pubkey, token_0_mint: &Pubkey, token_1_mint: &Pubkey) -> bool {
+        let wsol = anchor_spl::token::spl_token::native_mint::ID;
+        *payer == GRADUATION_PAYER && *token_0_mint != wsol && *token_1_mint != wsol
+    }
+
     /// The holder vault of `token_mint` (system-owned, data-less; only deep-rewards signs).
     pub fn holder_vault_address(token_mint: &Pubkey) -> Pubkey {
         Pubkey::find_program_address(
@@ -152,6 +199,60 @@ pub mod deep_keys {
             &DEEP_REWARDS_PROGRAM_ID,
         )
         .0
+    }
+
+    /// deep-curve (programs/deep-curve), the same id on every cluster. Its `Referral` account
+    /// `["referral", referrer]` carries the ONE partner approval for both venues (owner
+    /// decision 2026-10-16, option B): a DeepSwap referral vault earns only while its
+    /// referrer's curve `Referral.approved` is set (by deep-curve's Config admin, the DEEP
+    /// Pause safe on mainnet). Pinned to deep-curve by programs/deep-curve tests.
+    pub const DEEP_CURVE_PROGRAM_ID: Pubkey =
+        Pubkey::from_str_const("7czURwVLkQpcF1HVhhZU5GGzvPA8YniogZY1BhZHCDtA");
+    /// deep-curve `REFERRAL_SEED`.
+    pub const CURVE_REFERRAL_SEED: &[u8] = b"referral";
+    /// deep-curve `Referral` account discriminator (`sha256("account:Referral")[..8]`).
+    pub const CURVE_REFERRAL_DISCRIMINATOR: [u8; 8] = [30, 235, 136, 224, 106, 107, 49, 64];
+    /// deep-curve `REFERRAL_REFERRER_OFFSET` / `REFERRAL_BUMP_OFFSET` /
+    /// `REFERRAL_APPROVED_OFFSET` / `REFERRAL_SIZE` (with the discriminator).
+    pub const CURVE_REFERRAL_REFERRER_OFFSET: usize = 8;
+    pub const CURVE_REFERRAL_BUMP_OFFSET: usize = 40;
+    pub const CURVE_REFERRAL_APPROVED_OFFSET: usize = 41;
+    pub const CURVE_REFERRAL_SIZE: usize = 58;
+
+    /// True when `account` is deep-curve's `Referral` (owner and discriminator): how a swap
+    /// tells the approval account apart from transfer-hook accounts that may follow.
+    pub fn is_curve_referral(account: &anchor_lang::prelude::AccountInfo) -> bool {
+        if *account.owner != DEEP_CURVE_PROGRAM_ID {
+            return false;
+        }
+        let Ok(data) = account.try_borrow_data() else {
+            return false;
+        };
+        data.len() >= CURVE_REFERRAL_SIZE && data[..8] == CURVE_REFERRAL_DISCRIMINATOR
+    }
+
+    /// True when `account` is `referrer`'s deep-curve `Referral` (owner, discriminator,
+    /// referrer, canonical address) and it is approved. Anything else: not approved.
+    pub fn curve_referral_approved(
+        account: &anchor_lang::prelude::AccountInfo,
+        referrer: &Pubkey,
+    ) -> bool {
+        if !is_curve_referral(account) {
+            return false;
+        }
+        let Ok(data) = account.try_borrow_data() else {
+            return false;
+        };
+        let r = CURVE_REFERRAL_REFERRER_OFFSET;
+        if data[r..r + 32] != referrer.to_bytes() || data[CURVE_REFERRAL_APPROVED_OFFSET] != 1 {
+            return false;
+        }
+        let bump = [data[CURVE_REFERRAL_BUMP_OFFSET]];
+        Pubkey::create_program_address(
+            &[CURVE_REFERRAL_SEED, referrer.as_ref(), &bump],
+            &DEEP_CURVE_PROGRAM_ID,
+        )
+        .is_ok_and(|expected| expected == *account.key)
     }
 }
 
@@ -307,8 +408,8 @@ pub mod deep_amm {
     /// * `amount_0_requested` - The maximum amount of token_0 to send, can be 0 to collect fees in only token_1
     /// * `amount_1_requested` - The maximum amount of token_1 to send, can be 0 to collect fees in only token_0
     ///
-    pub fn collect_protocol_fee(
-        ctx: Context<CollectProtocolFee>,
+    pub fn collect_protocol_fee<'info>(
+        ctx: Context<'info, CollectProtocolFee<'info>>,
         amount_0_requested: u64,
         amount_1_requested: u64,
     ) -> Result<()> {
@@ -324,7 +425,7 @@ pub mod deep_amm {
     ///
     /// * `ctx` - The context of accounts
     ///
-    pub fn collect_protocol_fee_to_vault(ctx: Context<CollectProtocolFeeToVault>) -> Result<()> {
+    pub fn collect_protocol_fee_to_vault<'info>(ctx: Context<'info, CollectProtocolFeeToVault<'info>>) -> Result<()> {
         instructions::collect_protocol_fee_to_vault(ctx)
     }
 
@@ -336,8 +437,8 @@ pub mod deep_amm {
     /// * `amount_0_requested` - The maximum amount of token_0 to send, can be 0 to collect fees in only token_1
     /// * `amount_1_requested` - The maximum amount of token_1 to send, can be 0 to collect fees in only token_0
     ///
-    pub fn collect_fund_fee(
-        ctx: Context<CollectFundFee>,
+    pub fn collect_fund_fee<'info>(
+        ctx: Context<'info, CollectFundFee<'info>>,
         amount_0_requested: u64,
         amount_1_requested: u64,
     ) -> Result<()> {
@@ -350,7 +451,7 @@ pub mod deep_amm {
     ///
     /// * `ctx` - The context of accounts
     ///
-    pub fn collect_creator_fee(ctx: Context<CollectCreatorFee>) -> Result<()> {
+    pub fn collect_creator_fee<'info>(ctx: Context<'info, CollectCreatorFee<'info>>) -> Result<()> {
         instructions::collect_creator_fee(ctx)
     }
 
@@ -361,8 +462,8 @@ pub mod deep_amm {
     ///
     /// * `ctx` - The context of accounts
     ///
-    pub fn collect_creator_fee_permissionless(
-        ctx: Context<CollectCreatorFeePermissionless>,
+    pub fn collect_creator_fee_permissionless<'info>(
+        ctx: Context<'info, CollectCreatorFeePermissionless<'info>>,
     ) -> Result<()> {
         instructions::collect_creator_fee_permissionless(ctx)
     }
@@ -426,8 +527,8 @@ pub mod deep_amm {
     /// * `init_amount_1` - the initial amount_1 to deposit
     /// * `open_time` - the timestamp allowed for swap
     ///
-    pub fn initialize(
-        ctx: Context<Initialize>,
+    pub fn initialize<'info>(
+        ctx: Context<'info, Initialize<'info>>,
         init_amount_0: u64,
         init_amount_1: u64,
         open_time: u64,
@@ -447,11 +548,11 @@ pub mod deep_amm {
     /// * `init_amount_1` - the initial amount_1 to deposit
     /// * `open_time` - the timestamp allowed for swap
     /// * `creator_fee_on` - the QUOTE side, the token every fee is taken in: 1: token0, 2: token1 (0 is rejected). WSOL when the pair has it
-    /// * `reward_model` - 0: Standard, 1: Creator (the reward goes to `creator`, the account creating the pool), 2: Holder (to the deep-rewards holder vault of the non-quote token; WSOL-quoted pairs only)
+    /// * `reward_model` - 0: Standard, 1: Creator (the reward goes to `creator`, the account creating the pool), 2: Holder (to the deep-rewards holder vault of the non-quote token; the deep-rewards distributor of (that token, the quote) must exist and be passed as a remaining account)
     /// * `reward_rate` - per 1e6, on both sides on top of the config's rates; 0 for Standard, otherwise 1..=the config's `max_reward_rate` (at most `deep_keys::MAX_REWARD_RATE`)
     ///
-    pub fn initialize_v1(
-        ctx: Context<Initialize>,
+    pub fn initialize_v1<'info>(
+        ctx: Context<'info, Initialize<'info>>,
         init_amount_0: u64,
         init_amount_1: u64,
         open_time: u64,
@@ -480,8 +581,8 @@ pub mod deep_amm {
     /// * `open_time` - the timestamp allowed for swap
     /// * `creator_fee_on` - creator fee model, 0：both token0 and token1 (depends on the input), 1: only token0, 2: only token1
     ///
-    pub fn initialize_with_permission(
-        ctx: Context<InitializeWithPermission>,
+    pub fn initialize_with_permission<'info>(
+        ctx: Context<'info, InitializeWithPermission<'info>>,
         init_amount_0: u64,
         init_amount_1: u64,
         open_time: u64,
@@ -497,7 +598,9 @@ pub mod deep_amm {
     }
 
     /// DEEP V1: create a V1 pool with permission (deep-curve `graduate` is the caller for
-    /// every launched token). Same accounts as `initialize_with_permission`.
+    /// every launched token). Same accounts as `initialize_with_permission`. The create-pool
+    /// fee is waived for deep-curve's graduation payer on a pair without WSOL (graduation of a
+    /// token-quoted curve); everyone else, and every SOL graduation, pays it.
     ///
     /// # Arguments
     ///
@@ -509,8 +612,8 @@ pub mod deep_amm {
     /// * `reward_model` - 0: Standard, 1: Creator (reward to `creator`), 2: Holder (reward to `creator`, the token's holder vault)
     /// * `reward_rate` - the token's reward rate per 1e6, charged on both sides on top of the config's rates; 0 for Standard, at most `deep_keys::MAX_REWARD_RATE`. Immutable
     ///
-    pub fn initialize_with_permission_v1(
-        ctx: Context<InitializeWithPermission>,
+    pub fn initialize_with_permission_v1<'info>(
+        ctx: Context<'info, InitializeWithPermission<'info>>,
         init_amount_0: u64,
         init_amount_1: u64,
         open_time: u64,
@@ -538,8 +641,8 @@ pub mod deep_amm {
     /// * `maximum_token_0_amount` -  Maximum token 0 amount to deposit, prevents excessive slippage
     /// * `maximum_token_1_amount` - Maximum token 1 amount to deposit, prevents excessive slippage
     ///
-    pub fn deposit(
-        ctx: Context<Deposit>,
+    pub fn deposit<'info>(
+        ctx: Context<'info, Deposit<'info>>,
         lp_token_amount: u64,
         maximum_token_0_amount: u64,
         maximum_token_1_amount: u64,
@@ -561,8 +664,8 @@ pub mod deep_amm {
     /// * `minimum_token_0_amount` -  Minimum amount of token 0 to receive, prevents excessive slippage
     /// * `minimum_token_1_amount` -  Minimum amount of token 1 to receive, prevents excessive slippage
     ///
-    pub fn withdraw(
-        ctx: Context<Withdraw>,
+    pub fn withdraw<'info>(
+        ctx: Context<'info, Withdraw<'info>>,
         lp_token_amount: u64,
         minimum_token_0_amount: u64,
         minimum_token_1_amount: u64,
@@ -583,8 +686,8 @@ pub mod deep_amm {
     /// * `amount_in` -  input amount to transfer, output to DESTINATION is based on the exchange rate
     /// * `minimum_amount_out` -  Minimum amount of output token, prevents excessive slippage
     ///
-    pub fn swap_base_input(
-        ctx: Context<Swap>,
+    pub fn swap_base_input<'info>(
+        ctx: Context<'info, Swap<'info>>,
         amount_in: u64,
         minimum_amount_out: u64,
     ) -> Result<()> {
@@ -599,8 +702,31 @@ pub mod deep_amm {
     /// * `max_amount_in` -  input amount prevents excessive slippage
     /// * `amount_out` -  amount of output token
     ///
-    pub fn swap_base_output(ctx: Context<Swap>, max_amount_in: u64, amount_out: u64) -> Result<()> {
+    pub fn swap_base_output<'info>(
+        ctx: Context<'info, Swap<'info>>,
+        max_amount_in: u64,
+        amount_out: u64,
+    ) -> Result<()> {
         instructions::swap_base_output(ctx, max_amount_in, amount_out)
+    }
+
+    /// DEEP (docs/REFERRALS.md): the referrer creates its referral vault for one plain SPL
+    /// Token quote mint (signed, pays both rents). While the referrer's deep-curve `Referral`
+    /// is approved (the one approval for both venues), swaps that name the vault pay it
+    /// `AmmConfig::referral_share_bps` of DEEP's protocol fee.
+    pub fn init_referral_vault(ctx: Context<InitReferralVault>) -> Result<()> {
+        instructions::init_referral_vault(ctx)
+    }
+
+    /// DEEP: the referrer moves everything in its referral token account to an account of
+    /// its choice.
+    pub fn claim_referral_vault(ctx: Context<ClaimReferralVault>) -> Result<()> {
+        instructions::claim_referral_vault(ctx)
+    }
+
+    /// DEEP: the referrer takes what is left and closes its referral vault (every rent back).
+    pub fn close_referral_vault(ctx: Context<CloseReferralVault>) -> Result<()> {
+        instructions::close_referral_vault(ctx)
     }
 
     /// Create support token22 mint account which can create pool and send rewards while ignoring unsupported extensions.

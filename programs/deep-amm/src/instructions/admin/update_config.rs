@@ -22,7 +22,7 @@ pub fn update_amm_config(ctx: Context<UpdateAmmConfig>, param: u8, value: u64) -
     let is_v1 = amm_config.fee_model == FEE_MODEL_V1;
     match param {
         0 | 1 | 7 | 8 => require!(!is_v1, ErrorCode::FeeModelMismatch),
-        10..=14 => require!(is_v1, ErrorCode::FeeModelMismatch),
+        10..=15 => require!(is_v1, ErrorCode::FeeModelMismatch),
         _ => {}
     }
     let match_param = Some(param);
@@ -79,6 +79,8 @@ pub fn update_amm_config(ctx: Context<UpdateAmmConfig>, param: u8, value: u64) -
         Some(12) => amm_config.sell_lp_fee_rate = value,
         Some(13) => amm_config.sell_protocol_fee_rate = value,
         Some(14) => amm_config.max_reward_rate = value,
+        // DEEP: the referral share of DEEP's protocol fee, bps (cap checked below)
+        Some(15) => amm_config.referral_share_bps = value,
         _ => return err!(ErrorCode::InvalidInput),
     }
     if is_v1 {

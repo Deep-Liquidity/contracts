@@ -59,7 +59,7 @@ fn params(fee_recipient: Pubkey, migration_authority: Pubkey) -> ConfigParams {
         sell_protocol_fee_bps: 70,
         // the current maximum reward rate a creator may choose: the ceiling
         max_reward_bps: 500,
-        reserved_bps: 0,
+        referral_share_bps: 0,
     }
 }
 
@@ -94,6 +94,15 @@ fn splitter_pda() -> Pubkey {
 
 fn pending_splitter_pda() -> Pubkey {
     Pubkey::find_program_address(&[PENDING_SPLITTER_SEED], &deep_curve::ID).0
+}
+
+/// Anchor's `#[event_cpi]` accounts: the `["__event_authority"]` PDA each program's event
+/// self-CPIs are signed with (the program itself is the second account).
+fn curve_event_authority() -> Pubkey {
+    Pubkey::find_program_address(&[b"__event_authority"], &deep_curve::ID).0
+}
+fn amm_event_authority() -> Pubkey {
+    Pubkey::find_program_address(&[b"__event_authority"], &deep_amm::ID).0
 }
 
 fn program_data_pda() -> Pubkey {
@@ -417,6 +426,8 @@ impl Env {
         Instruction {
             program_id: deep_curve::ID,
             accounts: deep_curve::accounts::InitializeSplitter {
+                event_authority: curve_event_authority(),
+                program: deep_curve::ID,
                 admin: *admin,
                 config: config_pda(),
                 splitter: splitter_pda(),
@@ -436,6 +447,8 @@ impl Env {
         Instruction {
             program_id: deep_curve::ID,
             accounts: deep_curve::accounts::QueueSplitterUpdate {
+                event_authority: curve_event_authority(),
+                program: deep_curve::ID,
                 admin: *admin,
                 config: config_pda(),
                 splitter: splitter_pda(),
@@ -451,6 +464,8 @@ impl Env {
         Instruction {
             program_id: deep_curve::ID,
             accounts: deep_curve::accounts::ApplySplitterUpdate {
+                event_authority: curve_event_authority(),
+                program: deep_curve::ID,
                 splitter: splitter_pda(),
                 pending_splitter: pending_splitter_pda(),
             }
@@ -463,6 +478,8 @@ impl Env {
         Instruction {
             program_id: deep_curve::ID,
             accounts: deep_curve::accounts::CancelSplitterUpdate {
+                event_authority: curve_event_authority(),
+                program: deep_curve::ID,
                 admin: *admin,
                 config: config_pda(),
                 pending_splitter: pending_splitter_pda(),
@@ -476,6 +493,8 @@ impl Env {
     fn ix_distribute_with(&self, payer: Pubkey, builder: Pubkey, dests: &[Pubkey]) -> Instruction {
         use anchor_lang::prelude::AccountMeta;
         let mut accounts = deep_curve::accounts::Distribute {
+            event_authority: curve_event_authority(),
+            program: deep_curve::ID,
             payer,
             splitter: splitter_pda(),
             fee_vault: fee_vault_pda(),
@@ -577,6 +596,8 @@ impl Env {
 
     fn admin_accounts(admin: &Pubkey) -> Vec<anchor_lang::prelude::AccountMeta> {
         deep_curve::accounts::AdminOnly {
+            event_authority: curve_event_authority(),
+            program: deep_curve::ID,
             admin: *admin,
             config: config_pda(),
         }
@@ -595,6 +616,8 @@ impl Env {
         Instruction {
             program_id: deep_curve::ID,
             accounts: deep_curve::accounts::QueueConfigUpdate {
+                event_authority: curve_event_authority(),
+                program: deep_curve::ID,
                 admin: *admin,
                 config: config_pda(),
                 pending_config: pending_config_pda(),
@@ -609,6 +632,8 @@ impl Env {
         Instruction {
             program_id: deep_curve::ID,
             accounts: deep_curve::accounts::ApplyConfigUpdate {
+                event_authority: curve_event_authority(),
+                program: deep_curve::ID,
                 config: config_pda(),
                 pending_config: pending_config_pda(),
             }
@@ -621,6 +646,8 @@ impl Env {
         Instruction {
             program_id: deep_curve::ID,
             accounts: deep_curve::accounts::CancelConfigUpdate {
+                event_authority: curve_event_authority(),
+                program: deep_curve::ID,
                 admin: *admin,
                 config: config_pda(),
                 pending_config: pending_config_pda(),
@@ -658,6 +685,8 @@ impl Env {
         Instruction {
             program_id: deep_curve::ID,
             accounts: deep_curve::accounts::AcceptAdmin {
+                event_authority: curve_event_authority(),
+                program: deep_curve::ID,
                 pending_admin: *pending,
                 config: config_pda(),
             }
@@ -683,6 +712,8 @@ impl Env {
         Instruction {
             program_id: deep_curve::ID,
             accounts: deep_curve::accounts::CreateToken {
+                event_authority: curve_event_authority(),
+                program: deep_curve::ID,
                 creator: *creator,
                 config: config_pda(),
                 mint: *mint,
@@ -714,6 +745,8 @@ impl Env {
 
     fn trade_accounts(&self, t: &Token, user: &Pubkey) -> Vec<anchor_lang::prelude::AccountMeta> {
         deep_curve::accounts::Trade {
+            event_authority: curve_event_authority(),
+            program: deep_curve::ID,
             user: *user,
             config: config_pda(),
             mint: t.mint,
@@ -751,6 +784,8 @@ impl Env {
         Instruction {
             program_id: deep_curve::ID,
             accounts: deep_curve::accounts::SweepProtocolFees {
+                event_authority: curve_event_authority(),
+                program: deep_curve::ID,
                 curve: t.curve,
                 fee_vault: fee_vault_pda(),
             }
@@ -783,6 +818,8 @@ impl Env {
         Instruction {
             program_id: deep_curve::ID,
             accounts: deep_curve::accounts::ClaimCreatorFees {
+                event_authority: curve_event_authority(),
+                program: deep_curve::ID,
                 creator: *creator,
                 curve: t.curve,
             }
@@ -841,6 +878,8 @@ impl Env {
         Instruction {
             program_id: deep_curve::ID,
             accounts: deep_curve::accounts::Graduate {
+                event_authority: curve_event_authority(),
+                program: deep_curve::ID,
                 config: config_pda(),
                 fee_vault: fee_vault_pda(),
                 mint: t.mint,
@@ -880,6 +919,8 @@ impl Env {
         Instruction {
             program_id: deep_curve::ID,
             accounts: deep_curve::accounts::WithdrawProtocolFees {
+                event_authority: curve_event_authority(),
+                program: deep_curve::ID,
                 admin: *admin,
                 config: config_pda(),
                 treasury: treasury_pda(),
@@ -1983,6 +2024,9 @@ fn cpmm_swap_ix(
             AccountMeta::new_readonly(in_mint, false),
             AccountMeta::new_readonly(out_mint, false),
             AccountMeta::new(pool.observation, false),
+            // `#[event_cpi]`: the event authority and the program
+            AccountMeta::new_readonly(amm_event_authority(), false),
+            AccountMeta::new_readonly(deep_amm::ID, false),
         ],
         data,
     }
@@ -2477,6 +2521,8 @@ fn deep_amm_protocol_fees_can_only_go_to_the_fee_vault() {
     let wd = |who: &Pubkey, mint: Pubkey, to: Pubkey, amount: u64| Instruction {
         program_id: deep_curve::ID,
         accounts: deep_curve::accounts::WithdrawVaultTokens {
+            event_authority: curve_event_authority(),
+            program: deep_curve::ID,
             admin: *who,
             config: config_pda(),
             splitter: splitter_pda(),
@@ -2485,6 +2531,7 @@ fn deep_amm_protocol_fees_can_only_go_to_the_fee_vault() {
             vault_token: get_associated_token_address(&fv, &mint),
             recipient_token: to,
             token_program: anchor_spl::token::ID,
+            quote_config: quote_config_pda(&mint),
         }
         .to_account_metas(None),
         data: deep_curve::instruction::WithdrawVaultTokens { amount }.data(),
@@ -3043,13 +3090,16 @@ fn migrate_v1_config_pending_and_curve() {
         cfg.sell_protocol_fee_bps, 70,
         "sells keep the rate they paid"
     );
-    assert_eq!((cfg.max_reward_bps, cfg.reserved_bps), (500, 0));
+    assert_eq!((cfg.max_reward_bps, cfg.referral_share_bps), (500, 2_000));
     let pc: deep_curve::PendingConfig = env.load(&pending_config_pda());
     assert!(pc.active);
     assert_eq!(pc.params.protocol_fee_bps, 80);
     assert_eq!(pc.params.sell_protocol_fee_bps, 80);
     assert_eq!(pc.params.launch_fee_usd_cents, 0);
-    assert_eq!((pc.params.max_reward_bps, pc.params.reserved_bps), (500, 0));
+    assert_eq!(
+        (pc.params.max_reward_bps, pc.params.referral_share_bps),
+        (500, 2_000)
+    );
     assert_eq!(pc.bump, bump);
     let migrated = env.curve(&t);
     assert_eq!(migrated.protocol_fees_unclaimed, 0);
@@ -3171,6 +3221,8 @@ fn amm_swap_ix(
     Instruction {
         program_id: deep_amm::ID,
         accounts: deep_amm::accounts::Swap {
+            event_authority: amm_event_authority(),
+            program: deep_amm::ID,
             payer: *trader,
             authority: k.authority,
             amm_config: amm_config_0(),
@@ -3471,6 +3523,8 @@ fn amm_lp_ix(
         Instruction {
             program_id: deep_amm::ID,
             accounts: deep_amm::accounts::Deposit {
+                event_authority: amm_event_authority(),
+                program: deep_amm::ID,
                 owner: *owner,
                 authority: k.authority,
                 pool_state: k.pool_state,
@@ -3497,6 +3551,8 @@ fn amm_lp_ix(
         Instruction {
             program_id: deep_amm::ID,
             accounts: deep_amm::accounts::Withdraw {
+                event_authority: amm_event_authority(),
+                program: deep_amm::ID,
                 owner: *owner,
                 authority: k.authority,
                 pool_state: k.pool_state,
@@ -5105,6 +5161,8 @@ impl Env {
         Instruction {
             program_id: deep_curve::ID,
             accounts: deep_curve::accounts::SweepHolderFees {
+                event_authority: curve_event_authority(),
+                program: deep_curve::ID,
                 curve: t.curve,
                 holder_vault: holder_vault(&t.mint),
             }
@@ -5154,7 +5212,7 @@ fn v1_target_charges_125_bps_to_deep_per_side_and_stores_the_model() {
         ),
         (125, 125, 0)
     );
-    assert_eq!((cfg.max_reward_bps, cfg.reserved_bps), (500, 0));
+    assert_eq!((cfg.max_reward_bps, cfg.referral_share_bps), (500, 0));
 
     {
         let model = REWARD_MODEL_STANDARD;
@@ -5714,7 +5772,7 @@ fn new_fee_fields_are_timelocked_and_snapshotted_per_token() {
         (
             pc.params.sell_protocol_fee_bps,
             pc.params.max_reward_bps,
-            pc.params.reserved_bps
+            pc.params.referral_share_bps
         ),
         (140, 500, 0)
     );
@@ -5739,7 +5797,7 @@ fn new_fee_fields_are_timelocked_and_snapshotted_per_token() {
             cfg.protocol_fee_bps,
             cfg.sell_protocol_fee_bps,
             cfg.max_reward_bps,
-            cfg.reserved_bps
+            cfg.referral_share_bps
         ),
         (130, 140, 500, 0)
     );
@@ -5954,7 +6012,7 @@ fn migrate_v2_config_pending_and_curves_to_v3_keeps_terms_and_solvency() {
         cfg.sell_protocol_fee_bps, 70,
         "sell rate = the rate sells paid before"
     );
-    assert_eq!((cfg.max_reward_bps, cfg.reserved_bps), (500, 0));
+    assert_eq!((cfg.max_reward_bps, cfg.referral_share_bps), (500, 2_000));
     assert_eq!(cfg.launch_fee_usd_cents, 0);
     assert_eq!(cfg.raydium_amm_config, amm_config_0());
     // PendingConfig: the queued change survives, with the same sell-rate rule and its bump
@@ -5966,7 +6024,10 @@ fn migrate_v2_config_pending_and_curves_to_v3_keeps_terms_and_solvency() {
         (80, 80)
     );
     assert_eq!(pc.params.launch_fee_usd_cents, 200);
-    assert_eq!((pc.params.max_reward_bps, pc.params.reserved_bps), (500, 0));
+    assert_eq!(
+        (pc.params.max_reward_bps, pc.params.referral_share_bps),
+        (500, 2_000)
+    );
     assert_eq!(pc.params.timelock_seconds, 0);
 
     // curves: same reserves and unclaimed fees, the model that matches their fee, solvent
@@ -7361,8 +7422,9 @@ fn v1_amm_config_rates_are_capped_mirrored_and_fixed_to_their_fee_model() {
     assert_eq!(c.fee_model, 1);
 
     // the fee model has no parameter, a pool's reward rate is not a config value (no
-    // parameter either), and each model only takes its own rate parameters
-    for no_such_param in [9u8, 15, 16] {
+    // parameter either), and each model only takes its own rate parameters (15 is the
+    // referral share, docs/REFERRALS.md)
+    for no_such_param in [9u8, 16, 17] {
         assert_eq!(
             set_v1_param(&mut env, no_such_param, 0).unwrap_err(),
             V1_ERR_INVALID_INPUT
@@ -8077,6 +8139,8 @@ fn a_token_2022_pair_quoted_in_a_stablecoin_takes_creator_rewards_in_the_quote_t
         Instruction {
             program_id: deep_amm::ID,
             accounts: deep_amm::accounts::Swap {
+                event_authority: amm_event_authority(),
+                program: deep_amm::ID,
                 payer: tp,
                 authority: pda(&[raydium::AUTH_SEED]),
                 amm_config: amm_config_1(),
@@ -8534,7 +8598,8 @@ fn graduate_is_permissionless_and_every_leftover_goes_to_the_fee_vault() {
         ix.accounts.iter().all(|a| !a.is_signer),
         "graduate has no signer account"
     );
-    assert_eq!(ix.accounts.len(), 24);
+    // 24 of its own plus the two `#[event_cpi]` accounts
+    assert_eq!(ix.accounts.len(), 26);
     env.send_ixs(vec![cu_limit_ix(GRADUATE_CU_LIMIT), ix], &[&stranger])
         .expect("anyone can graduate");
 
@@ -9420,4 +9485,2637 @@ fn a_holder_pool_needs_its_distributor_except_when_a_token_graduates() {
     let raw = read_v1_pool(&env, &pool_state);
     assert_eq!(raw.reward_model, REWARD_MODEL_HOLDER);
     assert_eq!(raw.pool_creator, holder_vault(&stock));
+}
+
+// ───────────── transfer-hook stock mints (docs/STOCK_PAIRS.md) ─────────────
+
+/// The TEST-ONLY hook program (test-programs/transfer-hook), loaded at a fixed address.
+const HOOK_PROGRAM: Pubkey = Pubkey::new_from_array([0x48; 32]);
+/// test-programs/transfer-hook REFUSED_AMOUNT: the hook fails a transfer of exactly this.
+const HOOK_REFUSED_AMOUNT: u64 = 13;
+
+fn hook_validation(mint: &Pubkey) -> Pubkey {
+    Pubkey::find_program_address(&[b"extra-account-metas", mint.as_ref()], &HOOK_PROGRAM).0
+}
+
+/// A stock-like Token-2022 mint, built by the real Token-2022 program in the VM with the
+/// extensions xStocks carry: TransferHook (active, the test hook), PermanentDelegate,
+/// ScaledUiAmount, Pausable and DefaultAccountState (initialized).
+struct HookStock {
+    mint: Pubkey,
+    authority: Keypair,
+    counter: Pubkey,
+}
+
+impl HookStock {
+    /// The accounts a client appends for this mint's hook: its program, its validation
+    /// account and the extra account the validation account lists.
+    fn metas(&self) -> Vec<anchor_lang::prelude::AccountMeta> {
+        use anchor_lang::prelude::AccountMeta;
+        vec![
+            AccountMeta::new_readonly(HOOK_PROGRAM, false),
+            AccountMeta::new_readonly(hook_validation(&self.mint), false),
+            AccountMeta::new(self.counter, false),
+        ]
+    }
+
+    /// (Execute calls, total amount) the hook has seen.
+    fn seen(&self, env: &Env) -> (u64, u64) {
+        let d = env.svm.get_account(&self.counter).unwrap().data;
+        (
+            u64::from_le_bytes(d[..8].try_into().unwrap()),
+            u64::from_le_bytes(d[8..16].try_into().unwrap()),
+        )
+    }
+
+    fn set_paused(&self, env: &mut Env, paused: bool) {
+        use anchor_spl::token_2022::spl_token_2022::extension::pausable::instruction as p;
+        let a = self.authority.pubkey();
+        let ix = if paused {
+            p::pause(&TOKEN_2022, &self.mint, &a, &[]).unwrap()
+        } else {
+            p::resume(&TOKEN_2022, &self.mint, &a, &[]).unwrap()
+        };
+        env.send(ix, &[&self.authority]).expect("pause / resume");
+    }
+}
+
+fn create_ata_2022_ix(payer: &Pubkey, owner: &Pubkey, mint: &Pubkey) -> Instruction {
+    use anchor_lang::prelude::AccountMeta;
+    Instruction {
+        program_id: anchor_spl::associated_token::ID,
+        accounts: vec![
+            AccountMeta::new(*payer, true),
+            AccountMeta::new(
+                anchor_spl::associated_token::get_associated_token_address_with_program_id(
+                    owner,
+                    mint,
+                    &TOKEN_2022,
+                ),
+                false,
+            ),
+            AccountMeta::new_readonly(*owner, false),
+            AccountMeta::new_readonly(*mint, false),
+            AccountMeta::new_readonly(anchor_lang::system_program::ID, false),
+            AccountMeta::new_readonly(TOKEN_2022, false),
+        ],
+        data: vec![1], // CreateIdempotent
+    }
+}
+
+fn stock_with_hook(env: &mut Env, decimals: u8) -> HookStock {
+    use anchor_spl::token_2022::spl_token_2022::{
+        self as t22,
+        extension::{
+            default_account_state::instruction::initialize_default_account_state,
+            pausable::instruction as pausable, scaled_ui_amount::instruction as scaled,
+            transfer_hook::instruction as hook, ExtensionType,
+        },
+        state::AccountState,
+    };
+    env.svm
+        .add_program_from_file(HOOK_PROGRAM, so_path("TRANSFER_HOOK_TEST_SO"))
+        .expect("load the test transfer-hook program");
+    let authority = env.user(10 * SOL);
+    let a = authority.pubkey();
+    let mint = Keypair::new();
+    let m = mint.pubkey();
+    let space = ExtensionType::try_calculate_account_len::<t22::state::Mint>(&[
+        ExtensionType::TransferHook,
+        ExtensionType::PermanentDelegate,
+        ExtensionType::ScaledUiAmount,
+        ExtensionType::Pausable,
+        ExtensionType::DefaultAccountState,
+    ])
+    .unwrap();
+    let rent = env.svm.minimum_balance_for_rent_exemption(space);
+    let ixs = vec![
+        anchor_lang::solana_program::system_instruction::create_account(
+            &a,
+            &m,
+            rent,
+            space as u64,
+            &TOKEN_2022,
+        ),
+        hook::initialize(&TOKEN_2022, &m, Some(a), Some(HOOK_PROGRAM)).unwrap(),
+        t22::instruction::initialize_permanent_delegate(&TOKEN_2022, &m, &a).unwrap(),
+        scaled::initialize(&TOKEN_2022, &m, Some(a), 1.0).unwrap(),
+        pausable::initialize(&TOKEN_2022, &m, &a).unwrap(),
+        initialize_default_account_state(&TOKEN_2022, &m, &AccountState::Initialized).unwrap(),
+        t22::instruction::initialize_mint2(&TOKEN_2022, &m, &a, Some(&a), decimals).unwrap(),
+    ];
+    env.send_ixs(ixs, &[&authority, &mint])
+        .expect("create the stock-like mint");
+
+    // the hook's validation account lists one extra account: a writable counter it owns
+    // (TLV: Execute discriminator, u32 length, then a PodSlice of one 35-byte ExtraAccountMeta)
+    let counter = Keypair::new().pubkey();
+    let lamports = env.svm.minimum_balance_for_rent_exemption(16);
+    env.svm
+        .set_account(
+            counter,
+            solana_account::Account {
+                lamports,
+                data: vec![0; 16],
+                owner: HOOK_PROGRAM,
+                executable: false,
+                rent_epoch: 0,
+            },
+        )
+        .unwrap();
+    let mut tlv = vec![105, 37, 101, 197, 75, 251, 102, 26];
+    tlv.extend_from_slice(&(4u32 + 35).to_le_bytes());
+    tlv.extend_from_slice(&1u32.to_le_bytes());
+    tlv.push(0); // discriminator 0: a literal address
+    tlv.extend_from_slice(counter.as_ref());
+    tlv.push(0); // is_signer
+    tlv.push(1); // is_writable
+    let lamports = env.svm.minimum_balance_for_rent_exemption(tlv.len());
+    env.svm
+        .set_account(
+            hook_validation(&m),
+            solana_account::Account {
+                lamports,
+                data: tlv,
+                owner: HOOK_PROGRAM,
+                executable: false,
+                rent_epoch: 0,
+            },
+        )
+        .unwrap();
+    HookStock {
+        mint: m,
+        authority,
+        counter,
+    }
+}
+
+/// Gives `owner` a Token-2022 account of the stock holding `amount` (minted by the issuer).
+fn fund_stock(env: &mut Env, s: &HookStock, owner: &Pubkey, amount: u64, decimals: u8) -> Pubkey {
+    use anchor_spl::token_2022::spl_token_2022 as t22;
+    let ata = anchor_spl::associated_token::get_associated_token_address_with_program_id(
+        owner,
+        &s.mint,
+        &TOKEN_2022,
+    );
+    let a = s.authority.pubkey();
+    let mut ixs = vec![create_ata_2022_ix(&a, owner, &s.mint)];
+    if amount > 0 {
+        ixs.push(
+            t22::instruction::mint_to_checked(
+                &TOKEN_2022,
+                &s.mint,
+                &ata,
+                &a,
+                &[],
+                amount,
+                decimals,
+            )
+            .unwrap(),
+        );
+    }
+    env.send_ixs(ixs, &[&s.authority]).expect("fund the stock");
+    ata
+}
+
+fn with_metas(mut ix: Instruction, metas: &[anchor_lang::prelude::AccountMeta]) -> Instruction {
+    ix.accounts.extend_from_slice(metas);
+    ix
+}
+
+/// deep-amm forwards transfer-hook accounts on every transfer of a stock-like Token-2022 mint
+/// with an active hook: pool creation, swaps both ways, deposit, withdraw and the keeper's fee
+/// collection. Without the hook accounts, or when the hook refuses, the instruction fails and
+/// nothing moves; the keeper instead leaves the side accrued. A paused mint stops every
+/// transfer until its issuer resumes it, and nothing is stranded: after the resume the LP
+/// withdraws and the fees are collected.
+#[test]
+fn stock_mint_with_an_active_transfer_hook_trades_and_drains_through_deep_amm() {
+    let mut env = env_v1();
+    env.set_unix_time(1_800_000_000);
+    let d = 6u8;
+    let s = stock_with_hook(&mut env, d);
+    let spl = anchor_spl::token::ID;
+    let usdc = Keypair::new().pubkey();
+    raw_mint(&mut env, usdc, spl, d, 2_000_000 * UNIT);
+    let (m0, m1) = if s.mint < usdc {
+        (s.mint, usdc)
+    } else {
+        (usdc, s.mint)
+    };
+    let stock_is_0 = m0 == s.mint;
+    let stock_mint = s.mint;
+    let prog = move |m: &Pubkey| if *m == stock_mint { TOKEN_2022 } else { spl };
+
+    let lp = env.user(10 * SOL);
+    let trader = env.user(10 * SOL);
+    let mut stock_acc = std::collections::HashMap::new();
+    let mut usdc_acc = std::collections::HashMap::new();
+    for who in [lp.pubkey(), trader.pubkey()] {
+        stock_acc.insert(who, fund_stock(&mut env, &s, &who, 1_000_000 * UNIT, d));
+        usdc_acc.insert(
+            who,
+            raw_token_account(&mut env, &who, &usdc, &spl, 1_000_000 * UNIT),
+        );
+    }
+
+    // a stock mint needs DEEP's explicit allow entry before anyone can open a pool for it
+    let admin = load_keypair("AMM_ADMIN_KEYPAIR");
+    let support = Pubkey::find_program_address(
+        &[
+            deep_amm::states::SUPPORT_MINT_SEED.as_bytes(),
+            s.mint.as_ref(),
+        ],
+        &deep_amm::ID,
+    )
+    .0;
+    env.send(
+        Instruction {
+            program_id: deep_amm::ID,
+            accounts: deep_amm::accounts::CreateSupportMintAssociated {
+                owner: admin.pubkey(),
+                token_mint: s.mint,
+                support_mint_associated: support,
+                system_program: anchor_lang::system_program::ID,
+            }
+            .to_account_metas(None),
+            data: deep_amm::instruction::CreateSupportMintAssociated {}.data(),
+        },
+        &[&admin],
+    )
+    .expect("allow entry for the stock mint");
+
+    let pda = |seeds: &[&[u8]]| Pubkey::find_program_address(seeds, &deep_amm::ID).0;
+    let pool_state = pda(&[b"pool", amm_config_1().as_ref(), m0.as_ref(), m1.as_ref()]);
+    let vault = |m: &Pubkey| pda(&[raydium::POOL_VAULT_SEED, pool_state.as_ref(), m.as_ref()]);
+    let (stock_vault, usdc_vault) = (vault(&s.mint), vault(&usdc));
+    let (stock_init, usdc_init) = (100_000 * UNIT, 500_000 * UNIT);
+    let amounts = if stock_is_0 {
+        (stock_init, usdc_init)
+    } else {
+        (usdc_init, stock_init)
+    };
+    let mut init = initialize_ix(
+        &lp.pubkey(),
+        amm_config_1(),
+        pool_state,
+        (m0, prog(&m0), vault(&m0)),
+        (m1, prog(&m1), vault(&m1)),
+        // the stock is the quote, so every fee accrues in it and its fee collection is hooked
+        initialize_v1_data(amounts, quote_on(stock_is_0), REWARD_MODEL_STANDARD, 0),
+    );
+    init.accounts
+        .push(anchor_lang::prelude::AccountMeta::new_readonly(
+            support, false,
+        ));
+    // without the hook accounts the creator's deposit cannot move: the pool is not created
+    assert!(env
+        .send_ixs(vec![cu_limit_ix(GRADUATE_CU_LIMIT), init.clone()], &[&lp])
+        .is_err());
+    assert!(env
+        .svm
+        .get_account(&pool_state)
+        .map_or(true, |a| a.data.is_empty()));
+    env.send_ixs(
+        vec![cu_limit_ix(GRADUATE_CU_LIMIT), with_metas(init, &s.metas())],
+        &[&lp],
+    )
+    .expect("initialize_v1 with the hook accounts");
+    assert_eq!(
+        s.seen(&env),
+        (1, stock_init),
+        "the hook ran on the creator's deposit"
+    );
+    assert_eq!(token_amount_at(&env, &stock_vault), stock_init);
+    env.set_unix_time(1_800_000_010);
+
+    let tp = trader.pubkey();
+    let (t_stock, t_usdc) = (stock_acc[&tp], usdc_acc[&tp]);
+    let observation = pda(&[raydium::OBSERVATION_SEED, pool_state.as_ref()]);
+    let swap = |sell_stock: bool, amount_in: u64, min_out: u64| {
+        let (in_acc, out_acc, in_vault, out_vault, in_mint, out_mint) = if sell_stock {
+            (t_stock, t_usdc, stock_vault, usdc_vault, stock_mint, usdc)
+        } else {
+            (t_usdc, t_stock, usdc_vault, stock_vault, usdc, stock_mint)
+        };
+        Instruction {
+            program_id: deep_amm::ID,
+            accounts: deep_amm::accounts::Swap {
+                event_authority: amm_event_authority(),
+                program: deep_amm::ID,
+                payer: tp,
+                authority: pda(&[raydium::AUTH_SEED]),
+                amm_config: amm_config_1(),
+                pool_state,
+                input_token_account: in_acc,
+                output_token_account: out_acc,
+                input_vault: in_vault,
+                output_vault: out_vault,
+                input_token_program: prog(&in_mint),
+                output_token_program: prog(&out_mint),
+                input_token_mint: in_mint,
+                output_token_mint: out_mint,
+                observation_state: observation,
+            }
+            .to_account_metas(None),
+            data: deep_amm::instruction::SwapBaseInput {
+                amount_in,
+                minimum_amount_out: min_out,
+            }
+            .data(),
+        }
+    };
+    let balances =
+        |env: &Env| [t_stock, t_usdc, stock_vault, usdc_vault].map(|a| token_amount_at(env, &a));
+
+    // buy the stock (stock leaves the pool) and sell it (stock enters the pool): both hooked
+    let before = balances(&env);
+    env.send(
+        with_metas(swap(false, 10_000 * UNIT, 1), &s.metas()),
+        &[&trader],
+    )
+    .expect("buy with the hook accounts");
+    let mid = balances(&env);
+    let bought = mid[0] - before[0];
+    assert!(bought > 0);
+    assert_eq!(before[2] - mid[2], bought, "the stock left the stock vault");
+    assert_eq!(
+        mid[3] - before[3],
+        10_000 * UNIT,
+        "the USDC entered its vault"
+    );
+    assert_eq!(s.seen(&env).0, 2);
+    env.send(
+        with_metas(swap(true, 1_000 * UNIT, 1), &s.metas()),
+        &[&trader],
+    )
+    .expect("sell with the hook accounts");
+    let after = balances(&env);
+    assert_eq!(mid[0] - after[0], 1_000 * UNIT);
+    assert_eq!(after[2] - mid[2], 1_000 * UNIT);
+    assert!(after[1] > mid[1]);
+    assert_eq!(s.seen(&env).0, 3);
+
+    // without the hook accounts, or when the hook refuses, a swap fails and nothing moves
+    assert!(env.send(swap(true, 1_000 * UNIT, 1), &[&trader]).is_err());
+    assert!(env
+        .send(
+            with_metas(swap(true, HOOK_REFUSED_AMOUNT, 0), &s.metas()),
+            &[&trader]
+        )
+        .is_err());
+    assert_eq!(balances(&env), after);
+    assert_eq!(s.seen(&env).0, 3);
+
+    // deposit and withdraw by the LP: the stock side is hooked both ways
+    let lpk = lp.pubkey();
+    let lp_mint = pda(&[raydium::POOL_LP_MINT_SEED, pool_state.as_ref()]);
+    let lp_token = get_associated_token_address(&lpk, &lp_mint);
+    let (l_stock, l_usdc) = (stock_acc[&lpk], usdc_acc[&lpk]);
+    let (a0, a1) = if stock_is_0 {
+        (l_stock, l_usdc)
+    } else {
+        (l_usdc, l_stock)
+    };
+    let (v0, v1) = (vault(&m0), vault(&m1));
+    let authority = pda(&[raydium::AUTH_SEED]);
+    let lp_ix = |deposit: bool, lp_amount: u64| {
+        if deposit {
+            Instruction {
+                program_id: deep_amm::ID,
+                accounts: deep_amm::accounts::Deposit {
+                    event_authority: amm_event_authority(),
+                    program: deep_amm::ID,
+                    owner: lpk,
+                    authority,
+                    pool_state,
+                    owner_lp_token: lp_token,
+                    token_0_account: a0,
+                    token_1_account: a1,
+                    token_0_vault: v0,
+                    token_1_vault: v1,
+                    token_program: spl,
+                    token_program_2022: TOKEN_2022,
+                    vault_0_mint: m0,
+                    vault_1_mint: m1,
+                    lp_mint,
+                }
+                .to_account_metas(None),
+                data: deep_amm::instruction::Deposit {
+                    lp_token_amount: lp_amount,
+                    maximum_token_0_amount: u64::MAX,
+                    maximum_token_1_amount: u64::MAX,
+                }
+                .data(),
+            }
+        } else {
+            Instruction {
+                program_id: deep_amm::ID,
+                accounts: deep_amm::accounts::Withdraw {
+                    event_authority: amm_event_authority(),
+                    program: deep_amm::ID,
+                    owner: lpk,
+                    authority,
+                    pool_state,
+                    owner_lp_token: lp_token,
+                    token_0_account: a0,
+                    token_1_account: a1,
+                    token_0_vault: v0,
+                    token_1_vault: v1,
+                    token_program: spl,
+                    token_program_2022: TOKEN_2022,
+                    vault_0_mint: m0,
+                    vault_1_mint: m1,
+                    lp_mint,
+                    memo_program: anchor_spl::memo::ID,
+                }
+                .to_account_metas(None),
+                data: deep_amm::instruction::Withdraw {
+                    lp_token_amount: lp_amount,
+                    minimum_token_0_amount: 0,
+                    minimum_token_1_amount: 0,
+                }
+                .data(),
+            }
+        }
+    };
+    let lp_before = token_amount_at(&env, &lp_token);
+    let stock_before = token_amount_at(&env, &l_stock);
+    assert!(
+        env.send(lp_ix(true, 1_000 * UNIT), &[&lp]).is_err(),
+        "no hook accounts"
+    );
+    env.send(with_metas(lp_ix(true, 1_000 * UNIT), &s.metas()), &[&lp])
+        .expect("deposit with the hook accounts");
+    assert_eq!(token_amount_at(&env, &lp_token), lp_before + 1_000 * UNIT);
+    assert!(token_amount_at(&env, &l_stock) < stock_before);
+    assert_eq!(s.seen(&env).0, 4);
+    env.send(with_metas(lp_ix(false, 1_000 * UNIT), &s.metas()), &[&lp])
+        .expect("withdraw with the hook accounts");
+    assert_eq!(token_amount_at(&env, &lp_token), lp_before);
+    assert_eq!(s.seen(&env).0, 5);
+
+    // the keeper's fee collection: DEEP's fees accrued in the stock (the quote)
+    let stock_idx = if stock_is_0 { 0 } else { 1 };
+    let accrued = pool_fee_parts(&env, &pool_state)[stock_idx];
+    assert!(accrued > 0, "DEEP's fee accrued in the stock");
+    let fv = fee_vault_pda();
+    let fv_stock = fund_stock(&mut env, &s, &fv, 0, d);
+    let fv_usdc = raw_token_account(&mut env, &fv, &usdc, &spl, 0);
+    let (r0, r1) = if stock_is_0 {
+        (fv_stock, fv_usdc)
+    } else {
+        (fv_usdc, fv_stock)
+    };
+    let collect = Instruction {
+        program_id: deep_amm::ID,
+        accounts: deep_amm::accounts::CollectProtocolFeeToVault {
+            authority,
+            pool_state,
+            amm_config: amm_config_1(),
+            token_0_vault: v0,
+            token_1_vault: v1,
+            vault_0_mint: m0,
+            vault_1_mint: m1,
+            recipient_token_0_account: r0,
+            recipient_token_1_account: r1,
+            token_program: spl,
+            token_program_2022: TOKEN_2022,
+        }
+        .to_account_metas(None),
+        data: deep_amm::instruction::CollectProtocolFeeToVault {}.data(),
+    };
+    let cranker = env.user(SOL);
+    // without the hook accounts the stock side is left accrued (here: nothing else to collect)
+    assert_eq!(
+        env.send(collect.clone(), &[&cranker]).unwrap_err(),
+        CPMM_ERR_NO_FEE_COLLECT
+    );
+    assert_eq!(pool_fee_parts(&env, &pool_state)[stock_idx], accrued);
+
+    // the issuer pauses the mint: no swap, no withdrawal, no collection; nothing is lost
+    s.set_paused(&mut env, true);
+    let paused_at = balances(&env);
+    assert!(env
+        .send(
+            with_metas(swap(true, 1_000 * UNIT, 1), &s.metas()),
+            &[&trader]
+        )
+        .is_err());
+    assert!(env
+        .send(with_metas(lp_ix(false, 1_000 * UNIT), &s.metas()), &[&lp])
+        .is_err());
+    assert_eq!(
+        env.send(with_metas(collect.clone(), &s.metas()), &[&cranker])
+            .unwrap_err(),
+        CPMM_ERR_NO_FEE_COLLECT,
+        "a paused side stays accrued"
+    );
+    assert_eq!(balances(&env), paused_at);
+    assert_eq!(token_amount_at(&env, &lp_token), lp_before);
+    assert_eq!(pool_fee_parts(&env, &pool_state)[stock_idx], accrued);
+
+    // resumed: the fees drain exactly to the fee vault and the LP withdraws everything
+    s.set_paused(&mut env, false);
+    let calls = s.seen(&env).0;
+    env.send(with_metas(collect, &s.metas()), &[&cranker])
+        .expect("collect with the hook accounts");
+    assert_eq!(token_amount_at(&env, &fv_stock), accrued);
+    assert_eq!(pool_fee_parts(&env, &pool_state)[stock_idx], 0);
+    assert_eq!(s.seen(&env).0, calls + 1);
+    env.send(with_metas(lp_ix(false, lp_before), &s.metas()), &[&lp])
+        .expect("the LP withdraws all of its liquidity");
+    assert_eq!(token_amount_at(&env, &lp_token), 0);
+}
+
+// ───────────── referral share (docs/REFERRALS.md) ─────────────
+
+fn referral_pda(referrer: &Pubkey) -> Pubkey {
+    Pubkey::find_program_address(
+        &[deep_curve::REFERRAL_SEED, referrer.as_ref()],
+        &deep_curve::ID,
+    )
+    .0
+}
+
+fn ix_init_referral(referrer: &Pubkey) -> Instruction {
+    Instruction {
+        program_id: deep_curve::ID,
+        accounts: deep_curve::accounts::InitReferral {
+            referrer: *referrer,
+            referral: referral_pda(referrer),
+            system_program: anchor_lang::system_program::ID,
+        }
+        .to_account_metas(None),
+        data: deep_curve::instruction::InitReferral {}.data(),
+    }
+}
+
+fn ix_claim_referral(referrer: &Pubkey) -> Instruction {
+    Instruction {
+        program_id: deep_curve::ID,
+        accounts: deep_curve::accounts::ClaimReferral {
+            event_authority: curve_event_authority(),
+            program: deep_curve::ID,
+            referrer: *referrer,
+            referral: referral_pda(referrer),
+        }
+        .to_account_metas(None),
+        data: deep_curve::instruction::ClaimReferral {}.data(),
+    }
+}
+
+fn ix_close_referral(referrer: &Pubkey) -> Instruction {
+    Instruction {
+        program_id: deep_curve::ID,
+        accounts: deep_curve::accounts::CloseReferral {
+            referrer: *referrer,
+            referral: referral_pda(referrer),
+        }
+        .to_account_metas(None),
+        data: deep_curve::instruction::CloseReferral {}.data(),
+    }
+}
+
+fn ix_set_referral_approved(admin: &Pubkey, referrer: &Pubkey, approved: bool) -> Instruction {
+    Instruction {
+        program_id: deep_curve::ID,
+        accounts: deep_curve::accounts::SetReferralApproved {
+            event_authority: curve_event_authority(),
+            program: deep_curve::ID,
+            admin: *admin,
+            config: config_pda(),
+            referral: referral_pda(referrer),
+        }
+        .to_account_metas(None),
+        data: deep_curve::instruction::SetReferralApproved {
+            referrer: *referrer,
+            approved,
+        }
+        .data(),
+    }
+}
+
+/// The Config admin approves `referrer`'s referral account.
+fn approve_referral(env: &mut Env, referrer: &Pubkey, approved: bool) {
+    let admin = env.admin.insecure_clone();
+    env.send(
+        ix_set_referral_approved(&admin.pubkey(), referrer, approved),
+        &[&admin],
+    )
+    .expect("set_referral_approved");
+}
+
+/// `ix` with `account` appended as a writable remaining account (the referral slot).
+fn with_referral(mut ix: Instruction, account: Pubkey) -> Instruction {
+    ix.accounts
+        .push(anchor_lang::prelude::AccountMeta::new(account, false));
+    ix
+}
+
+fn referral_events(meta: &TransactionMetadata) -> Vec<deep_curve::ReferralFee> {
+    events_of(meta)
+}
+
+/// Lamports a referral account holds above its rent minimum (what the referrer can claim).
+fn referral_claimable(env: &Env, referrer: &Pubkey) -> u64 {
+    let rent = env
+        .svm
+        .minimum_balance_for_rent_exemption(deep_curve::REFERRAL_SIZE);
+    env.lamports(&referral_pda(referrer)).saturating_sub(rent)
+}
+
+fn env_with_referral_share(share: u16) -> Env {
+    let mut env = Env::new();
+    let mut p = params(env.fee_recipient.pubkey(), env.migration.pubkey());
+    p.referral_share_bps = share;
+    env.update_config_now(p).expect("set the referral share");
+    env
+}
+
+/// The referrer gets exactly `floor(protocol × 20%)` of DEEP's fee on curve buys and sells, the
+/// trader pays the same as without a referral, DEEP keeps the rest (swept to the fee vault),
+/// every lamport reconciles, and the referrer claims exactly what accrued, then closes.
+#[test]
+fn referral_on_the_curve_takes_its_share_of_deeps_fee_at_no_cost_to_the_trader() {
+    let mut env = env_with_referral_share(math::DEFAULT_REFERRAL_SHARE_BPS);
+    assert_eq!(env.load::<Config>(&config_pda()).referral_share_bps, 2_000);
+    let referrer = env.user(SOL);
+    let rp = referrer.pubkey();
+    env.send(ix_init_referral(&rp), &[&referrer])
+        .expect("init_referral");
+    let r: deep_curve::Referral = env.load(&referral_pda(&rp));
+    assert_eq!(
+        (r.referrer, r.approved, r.earned_total, r.claimed_total),
+        (rp, false, 0, 0)
+    );
+    approve_referral(&mut env, &rp, true);
+    // a second init for the same referrer cannot happen
+    env.svm.expire_blockhash();
+    assert!(env.send(ix_init_referral(&rp), &[&referrer]).is_err());
+
+    // two identical tokens: A traded with the referral, B without
+    let (a, _) = env.create_token();
+    let (b, _) = env.create_token();
+    let ua = env.user(10 * SOL);
+    let ub = env.user(10 * SOL);
+    let sol_in = 3 * SOL;
+    let q = math::quote_buy(
+        &to_math(&env.curve(&a)),
+        sol_in,
+        &env.curve(&a).fees(true),
+        0,
+    )
+    .unwrap();
+    let split = math::referral_split(q.fees.protocol, 2_000).unwrap();
+    assert!(split.referral > 0);
+
+    let la = env.lamports(&ua.pubkey());
+    let ix = with_referral(
+        env.ix_buy(&a, &ua.pubkey(), sol_in, 0, NO_DEADLINE),
+        referral_pda(&rp),
+    );
+    let meta = env.send(ix, &[&ua]).expect("buy with referral");
+    let lb = env.lamports(&ub.pubkey());
+    env.buy(&b, &ub, sol_in).expect("buy without referral");
+    assert_eq!(
+        la - env.lamports(&ua.pubkey()),
+        lb - env.lamports(&ub.pubkey()),
+        "the trader pays the same with or without a referral"
+    );
+    assert_eq!(env.token_balance(&ua.pubkey(), &a.mint), q.tokens_out);
+    let ev = referral_events(&meta);
+    assert_eq!(ev.len(), 1);
+    assert_eq!(
+        (
+            ev[0].referrer,
+            ev[0].trader,
+            ev[0].is_buy,
+            ev[0].protocol_fee,
+            ev[0].amount
+        ),
+        (rp, ua.pubkey(), true, q.fees.protocol, split.referral)
+    );
+    // the TradeEvent still reports the whole DEEP fee the trader paid
+    assert_eq!(trade_events(&meta)[0].protocol_fee, q.fees.protocol);
+    assert_eq!(referral_claimable(&env, &rp), split.referral);
+    assert_eq!(env.curve(&a).protocol_fees_unclaimed, split.protocol);
+    assert_eq!(env.curve(&b).protocol_fees_unclaimed, q.fees.protocol);
+    assert_eq!(
+        env.curve_surplus(&a),
+        0,
+        "curve A reconciles to the lamport"
+    );
+    assert_eq!(env.curve_surplus(&b), 0);
+
+    // sell half with the referral
+    let tokens = q.tokens_out / 2;
+    let qs = math::quote_sell(
+        &to_math(&env.curve(&a)),
+        tokens,
+        &env.curve(&a).fees(false),
+        0,
+    )
+    .unwrap();
+    let ss = math::referral_split(qs.fees.protocol, 2_000).unwrap();
+    let before = env.lamports(&ua.pubkey());
+    let ix = with_referral(
+        env.ix_sell(&a, &ua.pubkey(), tokens, 0, NO_DEADLINE),
+        referral_pda(&rp),
+    );
+    env.send(ix, &[&ua]).expect("sell with referral");
+    assert_eq!(
+        env.lamports(&ua.pubkey()) + 5_000 - before,
+        qs.sol_out,
+        "the seller gets the full quote"
+    );
+    assert_eq!(referral_claimable(&env, &rp), split.referral + ss.referral);
+    assert_eq!(
+        env.curve(&a).protocol_fees_unclaimed,
+        split.protocol + ss.protocol
+    );
+    assert_eq!(env.curve_surplus(&a), 0);
+    let earned: deep_curve::Referral = env.load(&referral_pda(&rp));
+    assert_eq!(earned.earned_total, split.referral + ss.referral);
+
+    // DEEP's part reaches the fee vault, the referral never does
+    let vault_before = env.lamports(&fee_vault_pda());
+    let sweep = env.ix_sweep(&a);
+    env.send(sweep, &[&ua]).expect("sweep");
+    assert_eq!(
+        env.lamports(&fee_vault_pda()) - vault_before,
+        split.protocol + ss.protocol
+    );
+
+    // only the referrer can claim, exactly what accrued, and only once
+    let stranger = env.user(SOL);
+    let mut wrong = ix_claim_referral(&stranger.pubkey());
+    wrong.accounts[1].pubkey = referral_pda(&rp);
+    assert!(
+        env.send(wrong, &[&stranger]).is_err(),
+        "a stranger cannot claim"
+    );
+    let owed = split.referral + ss.referral;
+    let rb = env.lamports(&rp);
+    env.send(ix_claim_referral(&rp), &[&referrer])
+        .expect("claim");
+    assert_eq!(
+        env.lamports(&rp) + 5_000 - rb,
+        owed,
+        "the referrer gets exactly what accrued"
+    );
+    assert_eq!(
+        referral_claimable(&env, &rp),
+        0,
+        "the account is left at its rent minimum"
+    );
+    let r: deep_curve::Referral = env.load(&referral_pda(&rp));
+    assert_eq!((r.earned_total, r.claimed_total), (owed, owed));
+    env.svm.expire_blockhash();
+    assert_eq!(
+        env.send(ix_claim_referral(&rp), &[&referrer]).unwrap_err(),
+        custom(DeepError::ZeroAmount)
+    );
+
+    // close: every lamport (the rent) back to the referrer; later trades naming it pay nothing
+    let rent = env.lamports(&referral_pda(&rp));
+    let rb = env.lamports(&rp);
+    env.send(ix_close_referral(&rp), &[&referrer])
+        .expect("close");
+    assert_eq!(env.lamports(&rp) + 5_000 - rb, rent);
+    assert_eq!(env.lamports(&referral_pda(&rp)), 0);
+    let pf = env.curve(&a).protocol_fees_unclaimed;
+    let ix = with_referral(
+        env.ix_buy(&a, &ua.pubkey(), SOL, 0, NO_DEADLINE),
+        referral_pda(&rp),
+    );
+    let meta = env
+        .send(ix, &[&ua])
+        .expect("a closed referral never fails the trade");
+    assert!(referral_events(&meta).is_empty());
+    let q2 = trade_events(&meta)[0].protocol_fee;
+    assert_eq!(
+        env.curve(&a).protocol_fees_unclaimed,
+        pf + q2,
+        "all of it DEEP's"
+    );
+    assert_eq!(env.curve_surplus(&a), 0);
+}
+
+/// A referral that is not usable is ignored (the trade goes through, DEEP keeps its whole fee):
+/// the trader naming its own referral, a random writable account, a program account that is
+/// not a Referral, a read-only referral account, and the share at 0.
+#[test]
+fn unusable_referrals_are_ignored_and_never_fail_a_trade() {
+    let mut env = env_with_referral_share(2_000);
+    let (t, _) = env.create_token();
+    let trader = env.user(20 * SOL);
+    let tp = trader.pubkey();
+    env.send(ix_init_referral(&tp), &[&trader])
+        .expect("trader's own referral");
+    let other = env.user(SOL);
+    env.send(ix_init_referral(&other.pubkey()), &[&other])
+        .expect("init");
+    // both approved: they are ignored for the reasons below, not for lack of approval
+    approve_referral(&mut env, &tp, true);
+    approve_referral(&mut env, &other.pubkey(), true);
+
+    let check = |env: &mut Env, ix: Instruction, what: &str| {
+        let pf = env.curve(&t).protocol_fees_unclaimed;
+        let meta = env
+            .send(ix, &[&trader])
+            .unwrap_or_else(|e| panic!("{what}: {e}"));
+        env.svm.expire_blockhash();
+        assert!(referral_events(&meta).is_empty(), "{what}");
+        let fee = trade_events(&meta)[0].protocol_fee;
+        assert_eq!(env.curve(&t).protocol_fees_unclaimed, pf + fee, "{what}");
+        assert_eq!(env.curve_surplus(&t), 0, "{what}");
+    };
+    let ix = with_referral(env.ix_buy(&t, &tp, SOL, 0, NO_DEADLINE), referral_pda(&tp));
+    check(&mut env, ix, "self-referral");
+    let ix = with_referral(
+        env.ix_buy(&t, &tp, SOL, 0, NO_DEADLINE),
+        Pubkey::new_unique(),
+    );
+    check(&mut env, ix, "random account");
+    let ix = with_referral(env.ix_buy(&t, &tp, SOL, 0, NO_DEADLINE), config_pda());
+    check(&mut env, ix, "a program account that is not a Referral");
+    let mut ix = env.ix_buy(&t, &tp, SOL, 0, NO_DEADLINE);
+    ix.accounts
+        .push(anchor_lang::prelude::AccountMeta::new_readonly(
+            referral_pda(&other.pubkey()),
+            false,
+        ));
+    check(&mut env, ix, "read-only referral");
+    let p = params(env.fee_recipient.pubkey(), env.migration.pubkey());
+    env.update_config_now(p).expect("share 0");
+    let ix = with_referral(
+        env.ix_buy(&t, &tp, SOL, 0, NO_DEADLINE),
+        referral_pda(&other.pubkey()),
+    );
+    check(&mut env, ix, "share 0");
+    assert_eq!(referral_claimable(&env, &other.pubkey()), 0);
+    assert_eq!(referral_claimable(&env, &tp), 0);
+}
+
+/// The share is capped at 50% of DEEP's fee and moves only through the config timelock.
+#[test]
+fn referral_share_cap_and_timelock() {
+    let mut env = Env::new();
+    let admin = env.admin.insecure_clone();
+    let mut p = params(env.fee_recipient.pubkey(), env.migration.pubkey());
+    p.referral_share_bps = math::MAX_REFERRAL_SHARE_BPS + 1;
+    let ix = env.ix_queue_config(&admin.pubkey(), p.clone());
+    assert_eq!(
+        env.send(ix, &[&admin]).unwrap_err(),
+        custom(DeepError::ReferralShareAboveCap)
+    );
+    p.referral_share_bps = math::MAX_REFERRAL_SHARE_BPS;
+    env.update_config_now(p.clone()).expect("50% is allowed");
+    assert_eq!(env.load::<Config>(&config_pda()).referral_share_bps, 5_000);
+
+    // with a timelock, a new share waits for its eta
+    p.timelock_seconds = 600;
+    env.update_config_now(p.clone()).expect("timelock 600");
+    env.set_unix_time(1_800_000_000);
+    p.referral_share_bps = 2_000;
+    let ix = env.ix_queue_config(&admin.pubkey(), p);
+    env.send(ix, &[&admin]).expect("queue");
+    env.svm.expire_blockhash();
+    let apply = env.ix_apply_config();
+    assert_eq!(
+        env.send(apply, &[&admin]).unwrap_err(),
+        custom(DeepError::TimelockNotElapsed)
+    );
+    assert_eq!(env.load::<Config>(&config_pda()).referral_share_bps, 5_000);
+    env.set_unix_time(1_800_000_600);
+    let apply = env.ix_apply_config();
+    env.send(apply, &[&admin]).expect("apply after the eta");
+    assert_eq!(env.load::<Config>(&config_pda()).referral_share_bps, 2_000);
+}
+
+/// A partner's own fee stacks on a referral: one transaction holds the partner's integrator-fee
+/// transfer (paid by the trader, on top) and the trade naming the partner's referral (out of
+/// DEEP's fee). Both land; the trader pays the venue's fee plus exactly the integrator fee.
+#[test]
+fn integrator_fee_and_referral_compose_in_one_transaction() {
+    let mut env = env_with_referral_share(2_000);
+    let partner = env.user(SOL);
+    let pp = partner.pubkey();
+    env.send(ix_init_referral(&pp), &[&partner]).expect("init");
+    approve_referral(&mut env, &pp, true);
+    let (a, _) = env.create_token();
+    let (b, _) = env.create_token();
+    let ua = env.user(10 * SOL);
+    let ub = env.user(10 * SOL);
+    let sol_in = 2 * SOL;
+    // 1% integrator fee on the SOL in, rounded up (the SDK's integratorFeeLamports)
+    let integrator_fee = (sol_in as u128 * 100).div_ceil(10_000) as u64;
+    let q = math::quote_buy(
+        &to_math(&env.curve(&a)),
+        sol_in,
+        &env.curve(&a).fees(true),
+        0,
+    )
+    .unwrap();
+    let split = math::referral_split(q.fees.protocol, 2_000).unwrap();
+
+    let la = env.lamports(&ua.pubkey());
+    let partner_before = env.lamports(&pp);
+    let fee_ix = anchor_lang::solana_program::system_instruction::transfer(
+        &ua.pubkey(),
+        &pp,
+        integrator_fee,
+    );
+    let trade = with_referral(
+        env.ix_buy(&a, &ua.pubkey(), sol_in, 0, NO_DEADLINE),
+        referral_pda(&pp),
+    );
+    env.send_ixs(vec![fee_ix, trade], &[&ua])
+        .expect("integrator fee + referral trade");
+    let lb = env.lamports(&ub.pubkey());
+    env.buy(&b, &ub, sol_in).expect("plain trade");
+    assert_eq!(
+        (la - env.lamports(&ua.pubkey())) - (lb - env.lamports(&ub.pubkey())),
+        integrator_fee,
+        "the trader pays the venue's fee plus exactly the integrator fee"
+    );
+    assert_eq!(env.lamports(&pp) - partner_before, integrator_fee);
+    assert_eq!(referral_claimable(&env, &pp), split.referral);
+    assert_eq!(env.curve(&a).protocol_fees_unclaimed, split.protocol);
+    assert_eq!(env.curve_surplus(&a), 0);
+}
+
+// ── DeepSwap V1 pools ──
+
+fn referral_vault_pda(referrer: &Pubkey, mint: &Pubkey) -> Pubkey {
+    Pubkey::find_program_address(
+        &[b"referral", referrer.as_ref(), mint.as_ref()],
+        &deep_amm::ID,
+    )
+    .0
+}
+
+fn referral_token_pda(vault: &Pubkey) -> Pubkey {
+    Pubkey::find_program_address(&[b"referral_token", vault.as_ref()], &deep_amm::ID).0
+}
+
+fn ix_init_referral_vault(referrer: &Pubkey, mint: &Pubkey) -> Instruction {
+    let vault = referral_vault_pda(referrer, mint);
+    Instruction {
+        program_id: deep_amm::ID,
+        accounts: deep_amm::accounts::InitReferralVault {
+            referrer: *referrer,
+            mint: *mint,
+            referral_vault: vault,
+            referral_token: referral_token_pda(&vault),
+            token_program: anchor_spl::token::ID,
+            system_program: anchor_lang::system_program::ID,
+        }
+        .to_account_metas(None),
+        data: deep_amm::instruction::InitReferralVault {}.data(),
+    }
+}
+
+fn ix_referral_vault_payout(
+    referrer: &Pubkey,
+    mint: &Pubkey,
+    destination: Pubkey,
+    close: bool,
+) -> Instruction {
+    let vault = referral_vault_pda(referrer, mint);
+    let token = referral_token_pda(&vault);
+    if close {
+        Instruction {
+            program_id: deep_amm::ID,
+            accounts: deep_amm::accounts::CloseReferralVault {
+                event_authority: amm_event_authority(),
+                program: deep_amm::ID,
+                referrer: *referrer,
+                referral_vault: vault,
+                token_account: token,
+                mint: *mint,
+                destination,
+                token_program: anchor_spl::token::ID,
+            }
+            .to_account_metas(None),
+            data: deep_amm::instruction::CloseReferralVault {}.data(),
+        }
+    } else {
+        Instruction {
+            program_id: deep_amm::ID,
+            accounts: deep_amm::accounts::ClaimReferralVault {
+                event_authority: amm_event_authority(),
+                program: deep_amm::ID,
+                referrer: *referrer,
+                referral_vault: vault,
+                token_account: token,
+                mint: *mint,
+                destination,
+                token_program: anchor_spl::token::ID,
+            }
+            .to_account_metas(None),
+            data: deep_amm::instruction::ClaimReferralVault {}.data(),
+        }
+    }
+}
+
+/// Opens `referrer`'s Deep Curve referral (signed by the referrer) and has the Config admin
+/// approve it: the one approval for both venues (owner decision 2026-10-16, option B).
+fn open_and_approve_curve_referral(env: &mut Env, referrer: &Keypair) {
+    env.send(ix_init_referral(&referrer.pubkey()), &[referrer])
+        .expect("init_referral");
+    approve_referral(env, &referrer.pubkey(), true);
+}
+
+/// `ix` with the pool referral accounts appended: the vault, its token account (writable) and
+/// `approval`, the deep-curve Referral that carries the approval (read-only).
+fn with_pool_referral_approval(
+    mut ix: Instruction,
+    referrer: &Pubkey,
+    mint: &Pubkey,
+    approval: Pubkey,
+) -> Instruction {
+    let vault = referral_vault_pda(referrer, mint);
+    ix.accounts
+        .push(anchor_lang::prelude::AccountMeta::new(vault, false));
+    ix.accounts.push(anchor_lang::prelude::AccountMeta::new(
+        referral_token_pda(&vault),
+        false,
+    ));
+    ix.accounts
+        .push(anchor_lang::prelude::AccountMeta::new_readonly(
+            approval, false,
+        ));
+    ix
+}
+
+/// The three pool referral accounts, the approval being the referrer's own curve Referral.
+fn with_pool_referral(ix: Instruction, referrer: &Pubkey, mint: &Pubkey) -> Instruction {
+    with_pool_referral_approval(ix, referrer, mint, referral_pda(referrer))
+}
+
+/// DeepSwap V1: a new V1 config starts at the owner's 20% share; buys and sells (exact in and
+/// exact out) that name a referral vault pay it exactly `floor(DEEP's part × 20%)` in SOL, the
+/// trader's amounts stay exactly the independent quote, DEEP's accumulator takes the rest, the
+/// reserves are untouched by the referral, and the referrer claims and closes exactly.
+#[test]
+fn referral_on_deepswap_v1_pays_its_share_of_deeps_fee() {
+    let mut env = env_v1();
+    assert_eq!(
+        amm_cfg(&env, &amm_config_1()).referral_share_bps,
+        2_000,
+        "default share"
+    );
+    let (t, k, _) = v1_graduated(&mut env, REWARD_MODEL_STANDARD);
+    let referrer = env.user(SOL);
+    let rp = referrer.pubkey();
+    env.send(ix_init_referral_vault(&rp, &NATIVE_MINT), &[&referrer])
+        .expect("init_referral_vault");
+    open_and_approve_curve_referral(&mut env, &referrer);
+    let rtoken = referral_token_pda(&referral_vault_pda(&rp, &NATIVE_MINT));
+
+    let trader = env.user(30 * SOL);
+    let tp = trader.pubkey();
+    let wsol = get_associated_token_address(&tp, &NATIVE_MINT);
+    env.send_ixs(
+        vec![
+            create_ata_ix(&tp, &tp, &NATIVE_MINT),
+            create_ata_ix(&tp, &tp, &t.mint),
+            anchor_lang::solana_program::system_instruction::transfer(&tp, &wsol, 20 * SOL),
+            anchor_spl::token::spl_token::instruction::sync_native(&anchor_spl::token::ID, &wsol)
+                .unwrap(),
+        ],
+        &[&trader],
+    )
+    .expect("wrap");
+
+    let mut expected_referral = 0u64;
+    for (base_output, is_buy, amount) in [
+        (false, true, 2 * SOL),
+        (false, false, 1_000_000 * UNIT),
+        (true, true, 500_000 * UNIT),
+        (true, false, SOL / 2),
+    ] {
+        let input_mint = if is_buy { NATIVE_MINT } else { t.mint };
+        let (pool, ri, ro) = live_reserves(&env, &k, input_mint);
+        let e = v1_expect(
+            base_output,
+            is_buy,
+            amount,
+            ri,
+            ro,
+            v1_live_rates(&env, &k, is_buy),
+        );
+        let share = (e.deep as u128 * 2_000 / 10_000) as u64;
+        let fees_before = pool_fee_parts(&env, &k.pool_state);
+        let (sb, tb) = (
+            env.token_balance(&tp, &NATIVE_MINT),
+            env.token_balance(&tp, &t.mint),
+        );
+        let ix = if base_output {
+            amm_swap_ix(true, &tp, &k, &pool, input_mint, e.amount_in, amount)
+        } else {
+            amm_swap_ix(false, &tp, &k, &pool, input_mint, amount, e.amount_out)
+        };
+        let ix = with_pool_referral(with_amm_config(ix, amm_config_1()), &rp, &NATIVE_MINT);
+        let meta = env.send(ix, &[&trader]).expect("V1 swap with referral");
+        env.svm.expire_blockhash();
+        let (sa, ta) = (
+            env.token_balance(&tp, &NATIVE_MINT),
+            env.token_balance(&tp, &t.mint),
+        );
+        if is_buy {
+            assert_eq!(
+                (sb - sa, ta - tb),
+                (e.amount_in, e.amount_out),
+                "exact quote"
+            );
+        } else {
+            assert_eq!(
+                (tb - ta, sa - sb),
+                (e.amount_in, e.amount_out),
+                "exact quote"
+            );
+        }
+        let sol_p = if pool.token_0_mint == NATIVE_MINT {
+            0
+        } else {
+            1
+        };
+        let fees_after = pool_fee_parts(&env, &k.pool_state);
+        assert_eq!(
+            fees_after[sol_p] - fees_before[sol_p],
+            e.deep - share,
+            "DEEP's rest"
+        );
+        expected_referral += share;
+        assert_eq!(env.load::<TokenAccount>(&rtoken).amount, expected_referral);
+        // reserves move exactly as without a referral
+        let (_, ri2, ro2) = live_reserves(&env, &k, input_mint);
+        if is_buy {
+            assert_eq!(ri2, ri + e.amount_in - e.deep - e.reward);
+            assert_eq!(ro2, ro - e.amount_out);
+        } else {
+            assert_eq!(ri2, ri + e.amount_in);
+            assert_eq!(ro2, ro - e.amount_out - e.deep - e.reward);
+        }
+        let ev: Vec<deep_amm::states::ReferralFee> = events_of(&meta);
+        assert_eq!(ev.len(), 1);
+        assert_eq!(
+            (ev[0].referrer, ev[0].amount, ev[0].protocol_fee),
+            (rp, share, e.deep)
+        );
+        let fees: Vec<deep_amm::states::SwapFeesV1> = events_of(&meta);
+        assert_eq!(
+            fees[0].protocol_fee, e.deep,
+            "SwapFeesV1 keeps the whole DEEP part"
+        );
+    }
+    assert!(expected_referral > 0);
+
+    // claim into the referrer's WSOL account, exactly; then close (rent back)
+    let dest = get_associated_token_address(&rp, &NATIVE_MINT);
+    env.send(create_ata_ix(&rp, &rp, &NATIVE_MINT), &[&referrer])
+        .expect("ata");
+    env.send(
+        ix_referral_vault_payout(&rp, &NATIVE_MINT, dest, false),
+        &[&referrer],
+    )
+    .expect("claim");
+    assert_eq!(env.load::<TokenAccount>(&dest).amount, expected_referral);
+    assert_eq!(env.load::<TokenAccount>(&rtoken).amount, 0);
+    let stranger = env.user(SOL);
+    let mut wrong = ix_referral_vault_payout(&stranger.pubkey(), &NATIVE_MINT, dest, false);
+    wrong.accounts[1].pubkey = referral_vault_pda(&rp, &NATIVE_MINT);
+    wrong.accounts[2].pubkey = rtoken;
+    assert!(env.send(wrong, &[&stranger]).is_err(), "only the referrer");
+    env.svm.expire_blockhash();
+    let before = env.lamports(&rp);
+    let vault_rent = env.lamports(&referral_vault_pda(&rp, &NATIVE_MINT)) + env.lamports(&rtoken);
+    env.send(
+        ix_referral_vault_payout(&rp, &NATIVE_MINT, dest, true),
+        &[&referrer],
+    )
+    .expect("close");
+    assert_eq!(
+        env.lamports(&rp) + 5_000 - before,
+        vault_rent,
+        "every rent back"
+    );
+
+    // a closed vault never fails a swap, and pays nothing
+    let (pool, _, _) = live_reserves(&env, &k, NATIVE_MINT);
+    let pf = pool_fee_parts(&env, &k.pool_state);
+    let ix = with_pool_referral(
+        with_amm_config(
+            amm_swap_ix(false, &tp, &k, &pool, NATIVE_MINT, SOL, 0),
+            amm_config_1(),
+        ),
+        &rp,
+        &NATIVE_MINT,
+    );
+    let meta = env
+        .send(ix, &[&trader])
+        .expect("swap naming a closed vault");
+    let ev: Vec<deep_amm::states::ReferralFee> = events_of(&meta);
+    assert!(ev.is_empty());
+    let sol_p = if pool.token_0_mint == NATIVE_MINT {
+        0
+    } else {
+        1
+    };
+    let fees: Vec<deep_amm::states::SwapFeesV1> = events_of(&meta);
+    assert_eq!(
+        pool_fee_parts(&env, &k.pool_state)[sol_p] - pf[sol_p],
+        fees[0].protocol_fee
+    );
+}
+
+/// `update_amm_config` param 15 sets the share, capped at 50%; 0 turns pool referrals off.
+#[test]
+fn deepswap_referral_share_param_and_cap() {
+    let mut env = env_v1();
+    assert_eq!(
+        set_v1_param(&mut env, 15, 5_001).unwrap_err(),
+        anchor_lang::error::ERROR_CODE_OFFSET
+            + deep_amm::error::ErrorCode::ReferralShareAboveCap as u32
+    );
+    env.svm.expire_blockhash();
+    set_v1_param(&mut env, 15, 5_000).expect("50%");
+    assert_eq!(amm_cfg(&env, &amm_config_1()).referral_share_bps, 5_000);
+    env.svm.expire_blockhash();
+    set_v1_param(&mut env, 15, 0).expect("off");
+    assert_eq!(amm_cfg(&env, &amm_config_1()).referral_share_bps, 0);
+}
+
+// ── approved partners only (owner decision 2026-10-12) ──
+
+/// Deep Curve: a new referral is unapproved and earns nothing (the trade succeeds, DEEP keeps
+/// its whole fee); once the Config admin approves it, it earns; a non-admin cannot approve;
+/// after revocation it stops earning and what it accrued stays claimable; every lamport
+/// reconciles.
+#[test]
+fn curve_referral_earns_only_while_approved() {
+    let mut env = env_with_referral_share(2_000);
+    let referrer = env.user(SOL);
+    let rp = referrer.pubkey();
+    env.send(ix_init_referral(&rp), &[&referrer]).expect("init");
+    let (t, _) = env.create_token();
+    let trader = env.user(30 * SOL);
+    let tp = trader.pubkey();
+
+    let trade = |env: &mut Env| {
+        let pf = env.curve(&t).protocol_fees_unclaimed;
+        let ix = with_referral(env.ix_buy(&t, &tp, SOL, 0, NO_DEADLINE), referral_pda(&rp));
+        let meta = env
+            .send(ix, &[&trader])
+            .expect("the trade always goes through");
+        let fee = trade_events(&meta)[0].protocol_fee;
+        let paid: u64 = referral_events(&meta).iter().map(|e| e.amount).sum();
+        assert_eq!(env.curve(&t).protocol_fees_unclaimed, pf + fee - paid);
+        assert_eq!(env.curve_surplus(&t), 0, "reconciles to the lamport");
+        (fee, paid)
+    };
+
+    // unapproved: nothing
+    let (_, paid) = trade(&mut env);
+    assert_eq!(paid, 0);
+    assert_eq!(referral_claimable(&env, &rp), 0);
+
+    // a non-admin cannot approve (not even the referrer)
+    let ix = ix_set_referral_approved(&rp, &rp, true);
+    assert_eq!(
+        env.send(ix, &[&referrer]).unwrap_err(),
+        custom(DeepError::Unauthorized)
+    );
+    let stranger = env.user(SOL);
+    let ix = ix_set_referral_approved(&stranger.pubkey(), &rp, true);
+    assert_eq!(
+        env.send(ix, &[&stranger]).unwrap_err(),
+        custom(DeepError::Unauthorized)
+    );
+    assert!(
+        !env.load::<deep_curve::Referral>(&referral_pda(&rp))
+            .approved
+    );
+
+    // approved: earns exactly its share
+    let admin = env.admin.insecure_clone();
+    let meta = env
+        .send(
+            ix_set_referral_approved(&admin.pubkey(), &rp, true),
+            &[&admin],
+        )
+        .expect("approve");
+    let ev: Vec<deep_curve::ReferralApprovalChanged> = events_of(&meta);
+    assert_eq!((ev[0].referrer, ev[0].approved), (rp, true));
+    let (fee, paid) = trade(&mut env);
+    assert_eq!(paid, math::referral_split(fee, 2_000).unwrap().referral);
+    assert!(paid > 0);
+    let accrued = referral_claimable(&env, &rp);
+    assert_eq!(accrued, paid);
+
+    // revoked: stops earning; what it accrued stays claimable
+    approve_referral(&mut env, &rp, false);
+    let (_, paid) = trade(&mut env);
+    assert_eq!(paid, 0);
+    assert_eq!(
+        referral_claimable(&env, &rp),
+        accrued,
+        "nothing lost on revocation"
+    );
+    let before = env.lamports(&rp);
+    env.send(ix_claim_referral(&rp), &[&referrer])
+        .expect("a revoked referral still claims");
+    assert_eq!(env.lamports(&rp) + 5_000 - before, accrued);
+    // close still returns every lamport
+    let rent = env.lamports(&referral_pda(&rp));
+    let before = env.lamports(&rp);
+    env.send(ix_close_referral(&rp), &[&referrer])
+        .expect("close");
+    assert_eq!(env.lamports(&rp) + 5_000 - before, rent);
+}
+
+/// DeepSwap: one approval for both venues (owner decision 2026-10-16, option B). A referral
+/// vault earns only while its referrer's deep-curve Referral is approved by the Config admin:
+/// nothing without a curve referral, nothing while it is unapproved, nothing when the swap
+/// leaves the approval out or names another partner's approved referral; it earns exactly its
+/// share once approved, stops on revocation, and what it accrued stays claimable.
+#[test]
+fn pool_referral_vault_earns_only_while_the_curve_referral_is_approved() {
+    let mut env = env_v1();
+    let (t, k, _) = v1_graduated(&mut env, REWARD_MODEL_STANDARD);
+    let referrer = env.user(SOL);
+    let rp = referrer.pubkey();
+    env.send(ix_init_referral_vault(&rp, &NATIVE_MINT), &[&referrer])
+        .expect("init");
+    let rtoken = referral_token_pda(&referral_vault_pda(&rp, &NATIVE_MINT));
+    let v: deep_amm::states::ReferralVault = env.load(&referral_vault_pda(&rp, &NATIVE_MINT));
+    assert!(!v.reserved, "the old flag is unused and stays clear");
+
+    let trader = env.user(30 * SOL);
+    let tp = trader.pubkey();
+    let wsol = get_associated_token_address(&tp, &NATIVE_MINT);
+    env.send_ixs(
+        vec![
+            create_ata_ix(&tp, &tp, &NATIVE_MINT),
+            create_ata_ix(&tp, &tp, &t.mint),
+            anchor_lang::solana_program::system_instruction::transfer(&tp, &wsol, 20 * SOL),
+            anchor_spl::token::spl_token::instruction::sync_native(&anchor_spl::token::ID, &wsol)
+                .unwrap(),
+        ],
+        &[&trader],
+    )
+    .expect("wrap");
+
+    // `approval`: Some(account) names it as the third referral account, None leaves it out.
+    let swap = |env: &mut Env, approval: Option<Pubkey>| {
+        let (pool, _, _) = live_reserves(env, &k, NATIVE_MINT);
+        let sol_p = if pool.token_0_mint == NATIVE_MINT {
+            0
+        } else {
+            1
+        };
+        let pf = pool_fee_parts(env, &k.pool_state);
+        let base = with_amm_config(
+            amm_swap_ix(false, &tp, &k, &pool, NATIVE_MINT, SOL, 0),
+            amm_config_1(),
+        );
+        let ix = match approval {
+            Some(a) => with_pool_referral_approval(base, &rp, &NATIVE_MINT, a),
+            None => {
+                let mut ix = with_pool_referral(base, &rp, &NATIVE_MINT);
+                ix.accounts.pop();
+                ix
+            }
+        };
+        let meta = env
+            .send(ix, &[&trader])
+            .expect("the swap always goes through");
+        env.svm.expire_blockhash();
+        let deep = events_of::<deep_amm::states::SwapFeesV1>(&meta)[0].protocol_fee;
+        let paid: u64 = events_of::<deep_amm::states::ReferralFee>(&meta)
+            .iter()
+            .map(|e| e.amount)
+            .sum();
+        assert_eq!(
+            pool_fee_parts(env, &k.pool_state)[sol_p] - pf[sol_p],
+            deep - paid,
+            "DEEP's accrual plus the referral is DEEP's whole part"
+        );
+        (deep, paid)
+    };
+
+    // no curve referral at all: the named address holds nothing
+    assert_eq!(
+        swap(&mut env, Some(referral_pda(&rp))).1,
+        0,
+        "no curve referral"
+    );
+    // a curve referral that is not approved
+    env.send(ix_init_referral(&rp), &[&referrer])
+        .expect("init_referral");
+    assert_eq!(swap(&mut env, Some(referral_pda(&rp))).1, 0, "unapproved");
+
+    // another partner's approved curve referral does not approve this vault
+    let other = env.user(SOL);
+    open_and_approve_curve_referral(&mut env, &other);
+    assert_eq!(
+        swap(&mut env, Some(referral_pda(&other.pubkey()))).1,
+        0,
+        "someone else's approval"
+    );
+
+    // approved by the Config admin: earns exactly its share
+    approve_referral(&mut env, &rp, true);
+    let (deep, paid) = swap(&mut env, Some(referral_pda(&rp)));
+    assert_eq!(paid, (deep as u128 * 2_000 / 10_000) as u64);
+    assert!(paid > 0);
+    assert_eq!(env.load::<TokenAccount>(&rtoken).amount, paid);
+
+    // the approval account left out: no referral
+    assert_eq!(swap(&mut env, None).1, 0, "approval account missing");
+    // an account that is not a curve Referral in the approval slot: no referral
+    assert_eq!(swap(&mut env, Some(config_pda())).1, 0, "not a Referral");
+
+    // revoked on the curve: the pool stops paying too; nothing already earned is lost
+    approve_referral(&mut env, &rp, false);
+    assert_eq!(
+        swap(&mut env, Some(referral_pda(&rp))).1,
+        0,
+        "revoked earns nothing"
+    );
+    assert_eq!(
+        env.load::<TokenAccount>(&rtoken).amount,
+        paid,
+        "nothing lost"
+    );
+    let dest = get_associated_token_address(&rp, &NATIVE_MINT);
+    env.send(create_ata_ix(&rp, &rp, &NATIVE_MINT), &[&referrer])
+        .expect("ata");
+    env.send(
+        ix_referral_vault_payout(&rp, &NATIVE_MINT, dest, false),
+        &[&referrer],
+    )
+    .expect("a revoked vault still claims");
+    assert_eq!(env.load::<TokenAccount>(&dest).amount, paid);
+    env.send(
+        ix_referral_vault_payout(&rp, &NATIVE_MINT, dest, true),
+        &[&referrer],
+    )
+    .expect("and closes");
+}
+
+/// deep-amm compiles in deep-curve's id and the layout of its Referral account to read the
+/// one partner approval: pinned here to deep-curve itself.
+#[test]
+fn deep_amm_reads_the_curve_referral_layout_deep_curve_writes() {
+    use anchor_lang::Discriminator;
+    use deep_amm::deep_keys as dk;
+    assert_eq!(dk::DEEP_CURVE_PROGRAM_ID, deep_curve::ID);
+    assert_eq!(dk::CURVE_REFERRAL_SEED, deep_curve::REFERRAL_SEED);
+    assert_eq!(
+        dk::CURVE_REFERRAL_DISCRIMINATOR[..],
+        deep_curve::Referral::DISCRIMINATOR[..]
+    );
+    assert_eq!(
+        (
+            dk::CURVE_REFERRAL_REFERRER_OFFSET,
+            dk::CURVE_REFERRAL_BUMP_OFFSET,
+            dk::CURVE_REFERRAL_APPROVED_OFFSET,
+            dk::CURVE_REFERRAL_SIZE,
+        ),
+        (
+            deep_curve::REFERRAL_REFERRER_OFFSET,
+            deep_curve::REFERRAL_BUMP_OFFSET,
+            deep_curve::REFERRAL_APPROVED_OFFSET,
+            deep_curve::REFERRAL_SIZE,
+        )
+    );
+}
+
+/// Review 2026-10-12: a referral never makes a swap fail. (1) A referral token account frozen by
+/// the quote mint's freeze authority is skipped (the swap goes through, DEEP keeps its whole
+/// part); unfrozen, it earns again. (2) A first remaining account that is a deep-amm account
+/// but NOT a ReferralVault (here the pool itself) is not taken as a referral pair.
+#[test]
+fn pool_referral_skips_a_frozen_token_account_and_a_non_vault_first_account() {
+    let mut env = env_v1();
+    let (t, k, _) = v1_graduated(&mut env, REWARD_MODEL_STANDARD);
+    let referrer = env.user(SOL);
+    let rp = referrer.pubkey();
+    env.send(ix_init_referral_vault(&rp, &NATIVE_MINT), &[&referrer])
+        .expect("init");
+    open_and_approve_curve_referral(&mut env, &referrer);
+    let rtoken = referral_token_pda(&referral_vault_pda(&rp, &NATIVE_MINT));
+
+    let trader = env.user(30 * SOL);
+    let tp = trader.pubkey();
+    let wsol = get_associated_token_address(&tp, &NATIVE_MINT);
+    env.send_ixs(
+        vec![
+            create_ata_ix(&tp, &tp, &NATIVE_MINT),
+            create_ata_ix(&tp, &tp, &t.mint),
+            anchor_lang::solana_program::system_instruction::transfer(&tp, &wsol, 20 * SOL),
+            anchor_spl::token::spl_token::instruction::sync_native(&anchor_spl::token::ID, &wsol)
+                .unwrap(),
+        ],
+        &[&trader],
+    )
+    .expect("wrap");
+
+    let set_state = |env: &mut Env, state: u8| {
+        let mut a = env.svm.get_account(&rtoken).expect("referral token");
+        a.data[108] = state;
+        env.svm.set_account(rtoken, a).unwrap();
+    };
+    let swap = |env: &mut Env, extra: Option<Vec<anchor_lang::prelude::AccountMeta>>| {
+        let (pool, _, _) = live_reserves(env, &k, NATIVE_MINT);
+        let mut ix = with_amm_config(
+            amm_swap_ix(false, &tp, &k, &pool, NATIVE_MINT, SOL, 0),
+            amm_config_1(),
+        );
+        match extra {
+            Some(metas) => ix.accounts.extend(metas),
+            None => ix = with_pool_referral(ix, &rp, &NATIVE_MINT),
+        }
+        let meta = env
+            .send(ix, &[&trader])
+            .expect("the swap always goes through");
+        let paid: u64 = events_of::<deep_amm::states::ReferralFee>(&meta)
+            .iter()
+            .map(|e| e.amount)
+            .sum();
+        paid
+    };
+
+    set_state(&mut env, 2); // frozen
+    assert_eq!(
+        swap(&mut env, None),
+        0,
+        "a frozen referral token account is skipped"
+    );
+    assert_eq!(env.load::<TokenAccount>(&rtoken).amount, 0);
+    set_state(&mut env, 1); // thawed
+    let paid = swap(&mut env, None);
+    assert!(paid > 0, "earns again once it can receive");
+
+    let not_a_vault = vec![
+        anchor_lang::prelude::AccountMeta::new(k.pool_state, false),
+        anchor_lang::prelude::AccountMeta::new(rtoken, false),
+    ];
+    assert_eq!(
+        swap(&mut env, Some(not_a_vault)),
+        0,
+        "a deep-amm account that is not a ReferralVault is never a referral"
+    );
+    assert_eq!(
+        env.load::<TokenAccount>(&rtoken).amount,
+        paid,
+        "nothing else moved"
+    );
+}
+
+// ───────────── Event CPI (docs/KNOWN_ISSUES.md IX-1): every event twice ─────────────
+
+/// The `Program data:` payloads (discriminator ‖ borsh) a transaction logged, in order.
+fn log_event_payloads(meta: &TransactionMetadata) -> Vec<Vec<u8>> {
+    use base64::Engine;
+    meta.logs
+        .iter()
+        .filter_map(|l| l.strip_prefix("Program data: "))
+        .filter_map(|b| base64::engine::general_purpose::STANDARD.decode(b).ok())
+        .collect()
+}
+
+/// The event self-CPIs of `program` among a transaction's inner instructions, in order: an
+/// instruction of the program whose data starts with Anchor's event tag, signed by the
+/// program's `["__event_authority"]` PDA alone. Returns the payloads after the tag. `ixs` and
+/// `payer` rebuild the message's account keys (`Transaction::new_signed_with_payer`).
+fn cpi_event_payloads(
+    meta: &TransactionMetadata,
+    ixs: &[Instruction],
+    payer: &Pubkey,
+    program: &Pubkey,
+) -> Vec<Vec<u8>> {
+    let msg = solana_message::Message::new(ixs, Some(payer));
+    let keys = &msg.account_keys;
+    let tag = anchor_lang::event::EVENT_IX_TAG_LE;
+    let authority = Pubkey::find_program_address(&[b"__event_authority"], program).0;
+    let mut out = Vec::new();
+    for group in &meta.inner_instructions {
+        for inner in group {
+            let ix = &inner.instruction;
+            if keys[ix.program_id_index as usize] != *program || !ix.data.starts_with(tag) {
+                continue;
+            }
+            assert!(inner.stack_height >= 2, "an event CPI is never top-level");
+            assert_eq!(
+                ix.accounts.len(),
+                1,
+                "the event CPI names its authority only"
+            );
+            assert_eq!(keys[ix.accounts[0] as usize], authority);
+            out.push(ix.data[tag.len()..].to_vec());
+        }
+    }
+    out
+}
+
+/// Sends `ixs` (payer = `signers[0]`) and asserts the two event channels agree: the inner
+/// instructions carry exactly the events the log carries, byte for byte and in the same order,
+/// and at least `min_events` of them.
+impl Env {
+    fn send_checking_events(
+        &mut self,
+        ixs: Vec<Instruction>,
+        signers: &[&Keypair],
+        program: &Pubkey,
+        min_events: usize,
+    ) -> TransactionMetadata {
+        let meta = self
+            .send_ixs(ixs.clone(), signers)
+            .unwrap_or_else(|e| panic!("transaction failed with {e}"));
+        let logged = log_event_payloads(&meta);
+        let cpi = cpi_event_payloads(&meta, &ixs, &signers[0].pubkey(), program);
+        assert!(
+            logged.len() >= min_events,
+            "expected at least {min_events} events, the log has {}",
+            logged.len()
+        );
+        assert_eq!(
+            cpi, logged,
+            "the event CPIs must be the log's events, in order"
+        );
+        meta
+    }
+}
+
+/// Anchor's `AccountNotEnoughKeys`: what the upgraded programs answer to the account list of
+/// the programs deployed before the upgrade (without the two `#[event_cpi]` accounts).
+const ANCHOR_ERR_ACCOUNT_NOT_ENOUGH_KEYS: u32 = 3005;
+
+/// Every event of deep-curve and deep-amm is emitted twice: as the `Program data:` log line it
+/// always was (today's readers keep working) and as a self-CPI the runtime records in full
+/// (`emit_event_cpi`), so a transaction whose log is cut at 10 kB still carries every event.
+/// The two channels agree byte for byte and in order on launches, referred buys, sells, claims,
+/// sweeps, graduations, admin changes, splitter distributions and V1 swaps. The pre-upgrade
+/// account list (no event accounts) is refused with `AccountNotEnoughKeys`.
+#[test]
+fn every_event_is_also_recorded_as_an_inner_instruction_identical_to_its_log_line() {
+    let mut env = env_v1();
+    let mut p = params(env.fee_recipient.pubkey(), env.migration.pubkey());
+    p.raydium_amm_config = amm_config_1();
+    p.referral_share_bps = math::DEFAULT_REFERRAL_SHARE_BPS;
+    let admin = env.admin.insecure_clone();
+    // queue + apply: ConfigUpdateQueued, then ConfigUpdated (each its own instruction)
+    env.send_checking_events(
+        vec![
+            env.ix_queue_config(&admin.pubkey(), p.clone()),
+            env.ix_apply_config(),
+        ],
+        &[&admin],
+        &deep_curve::ID,
+        2,
+    );
+    // set_paused twice: PauseChanged
+    env.send_checking_events(
+        vec![
+            env.ix_set_paused(&admin.pubkey(), true),
+            env.ix_set_paused(&admin.pubkey(), false),
+        ],
+        &[&admin],
+        &deep_curve::ID,
+        2,
+    );
+
+    // a referral (ReferralApprovalChanged), a launch (TokenCreated), a referred buy
+    // (ReferralFee, TradeEvent) and a sell (TradeEvent) in one transaction each
+    let referrer = env.user(SOL);
+    let rp = referrer.pubkey();
+    env.send(ix_init_referral(&rp), &[&referrer])
+        .expect("init_referral");
+    env.send_checking_events(
+        vec![ix_set_referral_approved(&admin.pubkey(), &rp, true)],
+        &[&admin],
+        &deep_curve::ID,
+        1,
+    );
+    let creator = env.creator.insecure_clone();
+    let mint = Keypair::new();
+    let ix = env.ix_create_token(&creator.pubkey(), &mint.pubkey(), "CPI Events");
+    env.send_checking_events(vec![ix], &[&creator, &mint], &deep_curve::ID, 1);
+    let curve = curve_pda(&mint.pubkey());
+    let t = Token {
+        mint: mint.pubkey(),
+        curve,
+        vault: get_associated_token_address(&curve, &mint.pubkey()),
+    };
+    let user = env.user(20 * SOL);
+    let buy = with_referral(
+        env.ix_buy(&t, &user.pubkey(), 2 * SOL, 0, NO_DEADLINE),
+        referral_pda(&rp),
+    );
+    let meta = env.send_checking_events(vec![buy], &[&user], &deep_curve::ID, 2);
+    assert_eq!(
+        referral_events(&meta).len(),
+        1,
+        "the referred buy paid its referral"
+    );
+    let sell = env.ix_sell(&t, &user.pubkey(), 1_000 * UNIT, 0, NO_DEADLINE);
+    env.send_checking_events(vec![sell], &[&user], &deep_curve::ID, 1);
+
+    // a bundle: three buys in one transaction, one TradeEvent per instruction
+    let bundle: Vec<Instruction> = (0..3)
+        .map(|_| env.ix_buy(&t, &user.pubkey(), SOL / 2, 0, NO_DEADLINE))
+        .collect();
+    env.send_checking_events(bundle, &[&user], &deep_curve::ID, 3);
+
+    // claims and sweeps: CreatorFeesClaimed, ProtocolFeesSwept, ReferralClaimed
+    env.send_checking_events(
+        vec![env.ix_claim(&t, &creator.pubkey())],
+        &[&creator],
+        &deep_curve::ID,
+        1,
+    );
+    env.send_checking_events(vec![env.ix_sweep(&t)], &[&admin], &deep_curve::ID, 1);
+    env.send_checking_events(
+        vec![ix_claim_referral(&rp)],
+        &[&referrer],
+        &deep_curve::ID,
+        1,
+    );
+
+    // the account list of the programs deployed before the upgrade is refused
+    let mut legacy = env.ix_buy(&t, &user.pubkey(), SOL / 2, 0, NO_DEADLINE);
+    legacy.accounts.truncate(legacy.accounts.len() - 2);
+    assert_eq!(
+        env.send(legacy, &[&user]).unwrap_err(),
+        ANCHOR_ERR_ACCOUNT_NOT_ENOUGH_KEYS,
+        "without the two event accounts the upgraded program fails closed"
+    );
+
+    // graduation: ProtocolFeesSwept and Graduated (a Creator token: no holder sweep)
+    env.set_unix_time(1_800_000_000);
+    env.complete_curve(&t);
+    let migration = env.migration.insecure_clone();
+    let grad = env.ix_graduate(&t, &migration.pubkey());
+    env.send_checking_events(
+        vec![cu_limit_ix(GRADUATE_CU_LIMIT), grad],
+        &[&migration],
+        &deep_curve::ID,
+        2,
+    );
+    env.set_unix_time(1_800_000_001);
+
+    // a V1 swap on the graduated pool: SwapEvent then SwapFeesV1 (deep-amm)
+    let k = pool_keys(&t.mint);
+    let trader = deepswap_trader(&mut env, &t.mint, 2 * SOL);
+    let pool = live_pool(&env, &k);
+    let swap = with_amm_config(
+        amm_swap_ix(false, &trader.pubkey(), &k, &pool, NATIVE_MINT, SOL, 0),
+        amm_config_1(),
+    );
+    let meta = env.send_checking_events(vec![swap], &[&trader], &deep_amm::ID, 2);
+    let logged = log_event_payloads(&meta);
+    assert_eq!(
+        logged[0][..8],
+        *<deep_amm::states::SwapEvent as anchor_lang::Discriminator>::DISCRIMINATOR
+    );
+    assert_eq!(
+        logged[1][..8],
+        *<deep_amm::states::SwapFeesV1 as anchor_lang::Discriminator>::DISCRIMINATOR,
+        "the two log lines of a V1 swap stay back to back (log readers pair them)"
+    );
+
+    // distribute: RevenueDistributed
+    let dests: Vec<Pubkey> = env.splitter().active().iter().map(|d| d.wallet).collect();
+    let cranker = env.user(SOL);
+    let ix = env.ix_distribute_with(cranker.pubkey(), deep_curve::BUILDER_WALLET, &dests);
+    env.send_checking_events(
+        vec![cu_limit_ix(400_000), ix],
+        &[&cranker],
+        &deep_curve::ID,
+        1,
+    );
+}
+
+// ───────────── SP-2: withdraw_vault_tokens with a Token-2022 mint ─────────────
+
+/// A Token-2022 mint written by its authority, with a transfer fee of `fee_bps` (capped at
+/// `max_fee`) when `fee_bps > 0`; `supply` is minted into the fee vault's ATA. Returns the
+/// mint and that ATA.
+fn token_2022_in_the_fee_vault(
+    env: &mut Env,
+    fee_bps: u16,
+    max_fee: u64,
+    supply: u64,
+) -> (Pubkey, Pubkey) {
+    use anchor_spl::token_2022::spl_token_2022::{
+        self as t22,
+        extension::{transfer_fee::instruction as fee, ExtensionType},
+    };
+    let authority = env.user(10 * SOL);
+    let a = authority.pubkey();
+    let mint = Keypair::new();
+    let m = mint.pubkey();
+    let exts: &[ExtensionType] = if fee_bps > 0 {
+        &[ExtensionType::TransferFeeConfig]
+    } else {
+        &[]
+    };
+    let space = ExtensionType::try_calculate_account_len::<t22::state::Mint>(exts).unwrap();
+    let rent = env.svm.minimum_balance_for_rent_exemption(space);
+    let mut ixs = vec![
+        anchor_lang::solana_program::system_instruction::create_account(
+            &a,
+            &m,
+            rent,
+            space as u64,
+            &TOKEN_2022,
+        ),
+    ];
+    if fee_bps > 0 {
+        ixs.push(
+            fee::initialize_transfer_fee_config(
+                &TOKEN_2022,
+                &m,
+                Some(&a),
+                Some(&a),
+                fee_bps,
+                max_fee,
+            )
+            .unwrap(),
+        );
+    }
+    ixs.push(t22::instruction::initialize_mint2(&TOKEN_2022, &m, &a, None, 6).unwrap());
+    env.send_ixs(ixs, &[&authority, &mint])
+        .expect("create the Token-2022 mint");
+    let vault = fee_vault_pda();
+    let vault_ata = anchor_spl::associated_token::get_associated_token_address_with_program_id(
+        &vault,
+        &m,
+        &TOKEN_2022,
+    );
+    env.send_ixs(
+        vec![
+            create_ata_2022_ix(&a, &vault, &m),
+            t22::instruction::mint_to(&TOKEN_2022, &m, &vault_ata, &a, &[], supply).unwrap(),
+        ],
+        &[&authority],
+    )
+    .expect("fund the vault's Token-2022 ATA");
+    assert_eq!(token_amount_at(env, &vault_ata), supply);
+    (m, vault_ata)
+}
+
+/// Token-2022's own fee rule: ceil(amount × bps / 10 000), capped at the mint's maximum fee.
+fn token_2022_fee(amount: u64, fee_bps: u16, max_fee: u64) -> u64 {
+    if fee_bps == 0 {
+        return 0;
+    }
+    let fee = (u128::from(amount) * u128::from(fee_bps)).div_ceil(10_000) as u64;
+    fee.min(max_fee)
+}
+
+/// SP-2 (docs/KNOWN_ISSUES.md): the admin drains a Token-2022 token that reached the fee vault
+/// through `withdraw_vault_tokens` (the `token_interface` path), exactly, to a token account
+/// of `config.fee_recipient`: without a transfer fee the recipient gets every unit; with one,
+/// Token-2022 withholds its fee on the recipient's account (the mint's own rule, not DEEP's)
+/// and the recipient receives the rest. Either way the vault ATA ends at zero, a further
+/// withdrawal has nothing to take, and a zero amount is refused up front.
+#[test]
+fn withdraw_vault_tokens_drains_a_token_2022_vault_exactly_with_and_without_a_transfer_fee() {
+    let mut env = Env::new();
+    let admin = env.admin.insecure_clone();
+    let ap = admin.pubkey();
+    let fr = env.fee_recipient.pubkey();
+    let fv = fee_vault_pda();
+    for (fee_bps, max_fee) in [(0u16, 0u64), (250, 10 * UNIT), (10_000, 3)] {
+        let supply = 1_234_567_891;
+        let (mint, vault_ata) = token_2022_in_the_fee_vault(&mut env, fee_bps, max_fee, supply);
+        env.send(create_ata_2022_ix(&ap, &fr, &mint), &[&admin])
+            .expect("the recipient's Token-2022 ATA");
+        let fr_ata = anchor_spl::associated_token::get_associated_token_address_with_program_id(
+            &fr,
+            &mint,
+            &TOKEN_2022,
+        );
+        let wd = |amount: u64| Instruction {
+            program_id: deep_curve::ID,
+            accounts: deep_curve::accounts::WithdrawVaultTokens {
+                event_authority: curve_event_authority(),
+                program: deep_curve::ID,
+                admin: ap,
+                config: config_pda(),
+                splitter: splitter_pda(),
+                fee_vault: fv,
+                mint,
+                vault_token: vault_ata,
+                recipient_token: fr_ata,
+                token_program: TOKEN_2022,
+                quote_config: quote_config_pda(&mint),
+            }
+            .to_account_metas(None),
+            data: deep_curve::instruction::WithdrawVaultTokens { amount }.data(),
+        };
+        // part now, the rest after: both exact
+        let first = supply / 3;
+        let meta = env.send(wd(first), &[&admin]).expect("withdraw part");
+        let ev: Vec<deep_curve::VaultTokensWithdrawn> = events_of(&meta);
+        assert_eq!(ev.len(), 1);
+        assert_eq!(
+            (ev[0].mint, ev[0].recipient, ev[0].amount),
+            (mint, fr_ata, first)
+        );
+        assert_eq!(token_amount_at(&env, &vault_ata), supply - first);
+        let fee1 = token_2022_fee(first, fee_bps, max_fee);
+        assert_eq!(
+            token_amount_at(&env, &fr_ata),
+            first - fee1,
+            "first payout, fee withheld"
+        );
+        env.send(wd(supply - first), &[&admin])
+            .expect("withdraw the rest");
+        let fee2 = token_2022_fee(supply - first, fee_bps, max_fee);
+        assert_eq!(
+            token_amount_at(&env, &vault_ata),
+            0,
+            "the vault ATA is drained exactly"
+        );
+        assert_eq!(
+            token_amount_at(&env, &fr_ata),
+            supply - fee1 - fee2,
+            "the recipient holds everything but Token-2022's withheld fee"
+        );
+        // Token-2022 keeps the withheld fee on the recipient's account (its authority can
+        // harvest it); nothing stays with the vault or the program
+        {
+            use anchor_spl::token_2022::spl_token_2022::{
+                extension::{
+                    transfer_fee::TransferFeeAmount, BaseStateWithExtensions, StateWithExtensions,
+                },
+                state::Account,
+            };
+            let data = env.svm.get_account(&fr_ata).unwrap().data;
+            let acc = StateWithExtensions::<Account>::unpack(&data).unwrap();
+            let withheld = acc
+                .get_extension::<TransferFeeAmount>()
+                .map(|x| u64::from(x.withheld_amount))
+                .unwrap_or(0);
+            assert_eq!(
+                withheld,
+                fee1 + fee2,
+                "the fee is withheld on the recipient's account"
+            );
+        }
+        // nothing left: a further withdrawal fails in the token program (not a DEEP error)
+        assert!(env.send(wd(1), &[&admin]).is_err());
+        // a zero amount is refused up front
+        assert_eq!(
+            env.send(wd(0), &[&admin]).unwrap_err(),
+            custom(DeepError::ZeroAmount)
+        );
+    }
+}
+
+// ───────────── Multi-quote, Phase 3: distribute_token (docs/MULTI_QUOTE.md 7) ─────────────
+
+fn quote_config_pda(mint: &Pubkey) -> Pubkey {
+    Pubkey::find_program_address(&[deep_curve::QUOTE_CONFIG_SEED, mint.as_ref()], &deep_curve::ID)
+        .0
+}
+
+fn splitter_mint_pda(mint: &Pubkey) -> Pubkey {
+    Pubkey::find_program_address(&[deep_curve::SPLITTER_MINT_SEED, mint.as_ref()], &deep_curve::ID)
+        .0
+}
+
+fn ata_of(owner: &Pubkey, mint: &Pubkey, program: &Pubkey) -> Pubkey {
+    anchor_spl::associated_token::get_associated_token_address_with_program_id(owner, mint, program)
+}
+
+/// Writes an account owned by deep-curve at the mint's QuoteConfig PDA, as the timelocked
+/// admin flow on feat/mq2-curve will create it (this branch has no instruction for it).
+fn write_quote_config(env: &mut Env, mint: &Pubkey, token_program: &Pubkey, decimals: u8) {
+    use anchor_lang::AccountSerialize;
+    let (addr, bump) = Pubkey::find_program_address(
+        &[deep_curve::QUOTE_CONFIG_SEED, mint.as_ref()],
+        &deep_curve::ID,
+    );
+    let q = deep_curve::QuoteConfig {
+        version: 1,
+        bump,
+        quote_mint: *mint,
+        token_program: *token_program,
+        decimals,
+        launches_enabled: true,
+        initial_virtual_quote: 1_000_000 * UNIT,
+        sol_route_pool: Pubkey::new_unique(),
+        max_rent_slippage_bps: 100,
+        issuer_controlled_ok: 0,
+        reserved: [0; 63],
+    };
+    let mut data = Vec::new();
+    q.try_serialize(&mut data).unwrap();
+    write_owned(env, addr, deep_curve::ID, data);
+}
+
+fn write_owned(env: &mut Env, addr: Pubkey, owner: Pubkey, data: Vec<u8>) {
+    let lamports = env.svm.minimum_balance_for_rent_exemption(data.len());
+    env.svm
+        .set_account(
+            addr,
+            solana_account::Account {
+                lamports,
+                data,
+                owner,
+                executable: false,
+                rent_epoch: 0,
+            },
+        )
+        .unwrap();
+}
+
+/// A token account at `addr` with the given fields (state 1 = Initialized, 2 = Frozen).
+fn raw_token_at(
+    env: &mut Env,
+    addr: Pubkey,
+    mint: &Pubkey,
+    owner: &Pubkey,
+    program: &Pubkey,
+    amount: u64,
+    state: u8,
+) {
+    let mut d = vec![0u8; 165];
+    d[..32].copy_from_slice(mint.as_ref());
+    d[32..64].copy_from_slice(owner.as_ref());
+    d[64..72].copy_from_slice(&amount.to_le_bytes());
+    d[108] = state;
+    write_owned(env, addr, *program, d);
+}
+
+/// Adds `amount` to a token account's balance (revenue arriving in the vault's ATA, as a
+/// sweep or a DeepSwap fee collection would; the mint's supply is not tracked here).
+fn credit_tokens(env: &mut Env, account: &Pubkey, amount: u64) {
+    let mut acc = env.svm.get_account(account).unwrap();
+    let cur = u64::from_le_bytes(acc.data[64..72].try_into().unwrap());
+    acc.data[64..72].copy_from_slice(&(cur + amount).to_le_bytes());
+    env.svm.set_account(*account, acc).unwrap();
+}
+
+/// An approved quote mint (6 decimals) under `program`: the mint, its QuoteConfig, an empty
+/// fee-vault ATA and an empty builder ATA. Returns (mint, vault ATA).
+fn approved_quote(env: &mut Env, program: &Pubkey) -> (Pubkey, Pubkey) {
+    let mint = Pubkey::new_unique();
+    raw_mint(env, mint, *program, 6, 0);
+    write_quote_config(env, &mint, program, 6);
+    let vault_ata = raw_token_account(env, &fee_vault_pda(), &mint, program, 0);
+    raw_token_account(env, &deep_curve::BUILDER_WALLET, &mint, program, 0);
+    (mint, vault_ata)
+}
+
+impl Env {
+    /// `distribute_token` with explicit recipient token accounts (the destinations' ATAs).
+    fn ix_distribute_token_with(
+        &self,
+        payer: Pubkey,
+        mint: Pubkey,
+        program: Pubkey,
+        builder_token: Pubkey,
+        dest_tokens: &[Pubkey],
+    ) -> Instruction {
+        use anchor_lang::prelude::AccountMeta;
+        let mut accounts = deep_curve::accounts::DistributeToken {
+            event_authority: curve_event_authority(),
+            program: deep_curve::ID,
+            payer,
+            splitter: splitter_pda(),
+            mint,
+            quote_config: quote_config_pda(&mint),
+            splitter_mint: splitter_mint_pda(&mint),
+            fee_vault: fee_vault_pda(),
+            vault_token: ata_of(&fee_vault_pda(), &mint, &program),
+            builder_token,
+            token_program: program,
+            system_program: anchor_lang::system_program::ID,
+        }
+        .to_account_metas(None);
+        accounts.extend(dest_tokens.iter().map(|d| AccountMeta::new(*d, false)));
+        Instruction {
+            program_id: deep_curve::ID,
+            accounts,
+            data: deep_curve::instruction::DistributeToken {}.data(),
+        }
+    }
+
+    /// The configured destinations' ATAs for `mint`, in config order.
+    fn dest_atas(&self, mint: &Pubkey, program: &Pubkey) -> Vec<Pubkey> {
+        self.splitter()
+            .active()
+            .iter()
+            .map(|d| ata_of(&d.wallet, mint, program))
+            .collect()
+    }
+
+    /// `distribute_token` for the configured destinations, sent by a fresh cranker.
+    fn distribute_token(
+        &mut self,
+        mint: Pubkey,
+        program: Pubkey,
+    ) -> Result<TransactionMetadata, u32> {
+        let dests = self.dest_atas(&mint, &program);
+        let cranker = self.user(SOL);
+        let builder = ata_of(&deep_curve::BUILDER_WALLET, &mint, &program);
+        let ix = self.ix_distribute_token_with(cranker.pubkey(), mint, program, builder, &dests);
+        let r = self.send_ixs(vec![cu_limit_ix(400_000), ix], &[&cranker]);
+        if let Ok(m) = &r {
+            eprintln!("distribute_token: {} CU ({} destinations)", m.compute_units_consumed, dests.len());
+        }
+        r
+    }
+
+    fn splitter_mint(&self, mint: &Pubkey) -> deep_curve::SplitterMint {
+        self.load(&splitter_mint_pda(mint))
+    }
+}
+
+/// Three destinations (60/30/10 of the 90%) with their ATAs for `mint`; returns the wallets.
+fn three_destinations(env: &mut Env, mint: &Pubkey, program: &Pubkey) -> Vec<Pubkey> {
+    let wallets: Vec<Pubkey> = (0..3).map(|_| env.user(SOL).pubkey()).collect();
+    let p = splitter_params(&[(wallets[0], 6_000), (wallets[1], 3_000), (wallets[2], 1_000)]);
+    env.update_splitter_now(p).expect("three destinations");
+    for w in &wallets {
+        raw_token_account(env, w, mint, program, 0);
+    }
+    wallets
+}
+
+/// The builder gets EXACTLY floor(10%) of the cumulative revenue of each quote mint, never
+/// more, over many uneven deposits (most of them dust that is not a multiple of 10); the 90%
+/// goes to three destinations by bps with the dust carried forward; everything reconciles to
+/// the base unit after every round (builder + destinations + what stays in the vault =
+/// everything that arrived), for SPL Token and Token-2022. The SOL splitter is untouched and
+/// `distribute` still works afterwards.
+#[test]
+fn distribute_token_pays_the_builder_exactly_ten_percent_per_mint_and_reconciles() {
+    for program in [anchor_spl::token::ID, TOKEN_2022] {
+        let mut env = Env::new();
+        let (mint, vault_ata) = approved_quote(&mut env, &program);
+        let wallets = three_destinations(&mut env, &mint, &program);
+        let builder_ata = ata_of(&deep_curve::BUILDER_WALLET, &mint, &program);
+        let dest_atas = env.dest_atas(&mint, &program);
+        let sol_before = env.splitter();
+
+        // nothing arrived yet: refused, and nothing is created
+        assert_eq!(
+            env.distribute_token(mint, program).unwrap_err(),
+            custom(DeepError::BelowMinDistribute)
+        );
+        assert!(env.svm.get_account(&splitter_mint_pda(&mint)).is_none());
+
+        let bps = [6_000u16, 3_000, 1_000];
+        let (mut base, mut paid, mut retained) = (0u128, 0u64, 0u64);
+        let mut arrived = 0u64;
+        let mut dest_expected = [0u64; 3];
+        for i in 1..=40u64 {
+            let rev = if i % 10 == 0 {
+                (i * 1_000_003) * UNIT + 7 // a large, odd round now and then
+            } else {
+                (i * 7_919) % 1_013 + 1 // dust, never a multiple of 10
+            };
+            credit_tokens(&mut env, &vault_ata, rev);
+            arrived += rev;
+            let meta = env.distribute_token(mint, program).expect("distribute_token");
+
+            let r = deep_curve::split_round(rev, retained, base, paid, &bps).unwrap();
+            base = r.base_total;
+            paid = r.builder_paid_total;
+            retained = r.retained;
+            for (k, s) in r.shares.iter().enumerate() {
+                dest_expected[k] += s;
+            }
+
+            let ev: Vec<deep_curve::TokenRevenueDistributed> = events_of(&meta);
+            assert_eq!(ev.len(), 1);
+            assert_eq!(
+                (ev[0].mint, ev[0].base, ev[0].builder_amount, ev[0].retained),
+                (mint, rev, r.builder, r.retained)
+            );
+            assert_eq!(ev[0].wallets, wallets);
+            assert_eq!(ev[0].amounts, r.shares);
+
+            let builder_got = token_amount_at(&env, &builder_ata);
+            assert_eq!(builder_got, arrived / 10, "exactly floor(10%) of the total");
+            let dests: Vec<u64> = dest_atas.iter().map(|a| token_amount_at(&env, a)).collect();
+            assert_eq!(dests, dest_expected.to_vec());
+            let in_vault = token_amount_at(&env, &vault_ata);
+            assert_eq!(
+                builder_got + dests.iter().sum::<u64>() + in_vault,
+                arrived,
+                "reconciles to the base unit"
+            );
+            let sm = env.splitter_mint(&mint);
+            assert_eq!(in_vault, sm.retained, "only the carried dust stays");
+            assert!(sm.retained < bps.len() as u64);
+            assert_eq!(sm.base_total, arrived as u128);
+            assert_eq!(sm.builder_paid_total, builder_got);
+            assert_eq!(sm.destinations_paid_total, dests.iter().sum::<u64>());
+            assert_eq!((sm.version, sm.mint, sm.distributions), (1, mint, i));
+        }
+        // the vault holds only dust below the destination count; nothing more to split
+        assert_eq!(
+            env.distribute_token(mint, program).unwrap_err(),
+            custom(DeepError::BelowMinDistribute)
+        );
+
+        // the SOL splitter's counters never moved, and SOL distribute works as before
+        let sol_after = env.splitter();
+        assert_eq!(sol_after.base_total, sol_before.base_total);
+        assert_eq!(sol_after.builder_paid_total, sol_before.builder_paid_total);
+        assert_eq!(sol_after.retained, sol_before.retained);
+        let b0 = builder_paid(&env);
+        let w: Vec<u64> = wallets.iter().map(|w| env.lamports(w)).collect();
+        env.svm.airdrop(&fee_vault_pda(), SOL).unwrap();
+        env.distribute().expect("SOL distribute");
+        assert_eq!(builder_paid(&env) - b0, SOL / 10);
+        let got: Vec<u64> = wallets
+            .iter()
+            .zip(&w)
+            .map(|(k, b)| env.lamports(k) - b)
+            .collect();
+        assert_eq!(got, vec![540_000_000, 270_000_000, 90_000_000]);
+        assert_eq!(vault_revenue(&env), 0);
+    }
+}
+
+/// Every recipient is checked before anything moves: a missing destination ATA, a token
+/// account of the wrong mint or owner, a frozen one, a wrong order, count or read-only flag,
+/// and a missing or wrong builder ATA each fail the whole call and leave every balance as it
+/// was. A cranker that first creates the missing ATA (idempotent) in the same transaction
+/// succeeds.
+#[test]
+fn distribute_token_checks_every_recipient_and_a_missing_ata_moves_nothing() {
+    let mut env = Env::new();
+    let program = anchor_spl::token::ID;
+    let (mint, vault_ata) = approved_quote(&mut env, &program);
+    let wallets: Vec<Pubkey> = (0..2).map(|_| env.user(SOL).pubkey()).collect();
+    env.update_splitter_now(splitter_params(&[(wallets[0], 7_000), (wallets[1], 3_000)]))
+        .unwrap();
+    // only the first destination has an ATA
+    raw_token_account(&mut env, &wallets[0], &mint, &program, 0);
+    credit_tokens(&mut env, &vault_ata, 1_000_000);
+    let atas = env.dest_atas(&mint, &program);
+    let builder_ata = ata_of(&deep_curve::BUILDER_WALLET, &mint, &program);
+    let snapshot = |env: &Env| -> Vec<u64> {
+        [vault_ata, builder_ata, atas[0]]
+            .iter()
+            .map(|a| token_amount_at(env, a))
+            .collect()
+    };
+    let before = snapshot(&env);
+    let unchanged = |env: &Env| {
+        assert_eq!(snapshot(env), before, "nothing moved");
+        assert!(
+            env.svm.get_account(&splitter_mint_pda(&mint)).is_none(),
+            "no state written"
+        );
+    };
+
+    // 1. the second destination's ATA does not exist
+    assert_eq!(
+        env.distribute_token(mint, program).unwrap_err(),
+        custom(DeepError::InvalidDestination)
+    );
+    unchanged(&env);
+
+    // 2. an account at the ATA address, but of another mint / another owner / frozen
+    let other = Pubkey::new_unique();
+    for (m, o, state) in [(other, wallets[1], 1u8), (mint, other, 1), (mint, wallets[1], 2)] {
+        raw_token_at(&mut env, atas[1], &m, &o, &program, 0, state);
+        assert_eq!(
+            env.distribute_token(mint, program).unwrap_err(),
+            custom(DeepError::InvalidDestination),
+            "mint {m} owner {o} state {state}"
+        );
+        unchanged(&env);
+    }
+    // a token account of the wallet that is not its ATA
+    raw_token_account(&mut env, &wallets[1], &mint, &program, 0);
+    let not_ata = Pubkey::new_unique();
+    raw_token_at(&mut env, not_ata, &mint, &wallets[1], &program, 0, 1);
+    let cranker = env.user(SOL);
+    for dests in [
+        vec![atas[0], not_ata],      // not the ATA
+        vec![atas[1], atas[0]],      // wrong order
+        vec![atas[0]],               // too few
+        vec![atas[0], atas[1], not_ata], // too many
+    ] {
+        let ix = env.ix_distribute_token_with(cranker.pubkey(), mint, program, builder_ata, &dests);
+        assert_eq!(
+            env.send_ixs(vec![cu_limit_ix(400_000), ix], &[&cranker]).unwrap_err(),
+            custom(DeepError::InvalidDestination)
+        );
+        unchanged(&env);
+    }
+    // read-only destination
+    let mut ix = env.ix_distribute_token_with(cranker.pubkey(), mint, program, builder_ata, &atas);
+    let n = ix.accounts.len();
+    ix.accounts[n - 1].is_writable = false;
+    assert_eq!(
+        env.send_ixs(vec![cu_limit_ix(400_000), ix], &[&cranker]).unwrap_err(),
+        custom(DeepError::InvalidDestination)
+    );
+    unchanged(&env);
+
+    // 3. the builder: another account than its ATA is refused (an unusable ATA is not: see
+    //    distribute_token_books_the_builder_as_owed_when_its_ata_cannot_receive)
+    let ix = env.ix_distribute_token_with(cranker.pubkey(), mint, program, not_ata, &atas);
+    assert_eq!(
+        env.send_ixs(vec![cu_limit_ix(400_000), ix], &[&cranker]).unwrap_err(),
+        custom(DeepError::InvalidBuilder)
+    );
+    unchanged(&env);
+
+    // 4. a cranker that creates the missing ATA first (idempotent, own rent) succeeds
+    env.svm
+        .set_account(
+            atas[1],
+            solana_account::Account {
+                lamports: 0,
+                data: vec![],
+                owner: anchor_lang::system_program::ID,
+                executable: false,
+                rent_epoch: 0,
+            },
+        )
+        .unwrap();
+    let ix = env.ix_distribute_token_with(cranker.pubkey(), mint, program, builder_ata, &atas);
+    env.send_ixs(
+        vec![
+            cu_limit_ix(400_000),
+            create_ata_ix(&cranker.pubkey(), &wallets[1], &mint),
+            ix,
+        ],
+        &[&cranker],
+    )
+    .expect("create the ATA, then distribute_token");
+    assert_eq!(token_amount_at(&env, &builder_ata), 100_000);
+    assert_eq!(token_amount_at(&env, &atas[0]), 630_000);
+    assert_eq!(token_amount_at(&env, &atas[1]), 270_000);
+    assert_eq!(token_amount_at(&env, &vault_ata), 0);
+}
+
+/// Security review M-1: the builder's ATA for a quote mint can become unable to receive (the
+/// issuer freezes it, its owner is reassigned, it is closed or never created). That must never
+/// block the 90%: the builder's due is booked as `SplitterMint.builder_owed`, stays in the
+/// vault's ATA, is never re-split, and is paid in full by the first call after the ATA is
+/// usable again (also a call with no new revenue). After every call `builder_paid_total +
+/// builder_owed = floor(10% of everything that arrived)`, never more, and builder + destinations
+/// + vault reconcile to the base unit. SPL Token and Token-2022.
+#[test]
+fn distribute_token_books_the_builder_as_owed_when_its_ata_cannot_receive() {
+    for program in [anchor_spl::token::ID, TOKEN_2022] {
+        let mut env = Env::new();
+        let (mint, vault_ata) = approved_quote(&mut env, &program);
+        three_destinations(&mut env, &mint, &program);
+        let builder_ata = ata_of(&deep_curve::BUILDER_WALLET, &mint, &program);
+        let dest_atas = env.dest_atas(&mint, &program);
+        let builder_ok = env.svm.get_account(&builder_ata).unwrap();
+        let other = Pubkey::new_unique();
+        let mut arrived = 0u64;
+        let check = |env: &Env, arrived: u64, builder_got: u64, step: &str| {
+            let sm = env.splitter_mint(&mint);
+            assert_eq!(sm.base_total, arrived as u128, "{step}");
+            assert_eq!(
+                sm.builder_paid_total + sm.builder_owed,
+                arrived / 10,
+                "{step}: paid + owed is exactly floor(10%)"
+            );
+            let at_builder = env
+                .svm
+                .get_account(&builder_ata)
+                .filter(|a| a.data.len() >= 72)
+                .map(|a| u64::from_le_bytes(a.data[64..72].try_into().unwrap()))
+                .unwrap_or(0);
+            assert_eq!(at_builder, builder_got, "{step}");
+            assert_eq!(sm.builder_paid_total, builder_got, "{step}: paid counts transfers only");
+            let dests: u64 = dest_atas.iter().map(|a| token_amount_at(env, a)).sum();
+            assert_eq!(sm.destinations_paid_total, dests, "{step}");
+            let in_vault = token_amount_at(env, &vault_ata);
+            assert_eq!(in_vault, sm.builder_owed + sm.retained, "{step}: vault = owed + dust");
+            assert_eq!(at_builder + dests + in_vault, arrived, "{step}: reconciles");
+            sm
+        };
+
+        // 1. frozen by the issuer: the 90% is paid, the builder's 10% is owed
+        raw_token_at(&mut env, builder_ata, &mint, &deep_curve::BUILDER_WALLET, &program, 0, 2);
+        credit_tokens(&mut env, &vault_ata, 1_000_003);
+        arrived += 1_000_003;
+        let meta = env.distribute_token(mint, program).expect("frozen builder ATA");
+        let ev: Vec<deep_curve::TokenRevenueDistributed> = events_of(&meta);
+        assert_eq!((ev[0].builder_amount, ev[0].builder_owed), (0, 100_000));
+        assert_eq!(ev[0].builder_paid_total, 0);
+        let sm = check(&env, arrived, 0, "frozen");
+        assert_eq!(sm.builder_owed, 100_000);
+        let expected = deep_curve::split_round(1_000_003, 0, 0, 0, &[6_000, 3_000, 1_000]).unwrap();
+        assert_eq!(ev[0].amounts, expected.shares, "the 90% is unaffected");
+
+        // 2. still unusable, in other ways: owner reassigned, wrong mint, missing; owed grows
+        for (k, rev) in [(0u8, 777u64), (1, 12_345), (2, 9)] {
+            match k {
+                0 => raw_token_at(&mut env, builder_ata, &mint, &other, &program, 0, 1),
+                1 => raw_token_at(&mut env, builder_ata, &other, &deep_curve::BUILDER_WALLET, &program, 0, 1),
+                _ => env
+                    .svm
+                    .set_account(
+                        builder_ata,
+                        solana_account::Account {
+                            lamports: 0,
+                            data: vec![],
+                            owner: anchor_lang::system_program::ID,
+                            executable: false,
+                            rent_epoch: 0,
+                        },
+                    )
+                    .unwrap(),
+            }
+            credit_tokens(&mut env, &vault_ata, rev);
+            arrived += rev;
+            env.distribute_token(mint, program).expect("unusable builder ATA");
+            check(&env, arrived, 0, &format!("case {k}"));
+        }
+        let owed = env.splitter_mint(&mint).builder_owed;
+        assert_eq!(owed, arrived / 10);
+
+        // 3. no new revenue: a call is still allowed (it settles owed pay) and changes nothing
+        //    while the ATA cannot receive
+        env.distribute_token(mint, program).expect("settle attempt");
+        check(&env, arrived, 0, "no revenue, still missing");
+
+        // 4. usable again: the next call (no new revenue needed) pays everything owed, exactly
+        env.svm.set_account(builder_ata, builder_ok.clone()).unwrap();
+        let meta = env.distribute_token(mint, program).expect("thawed");
+        let ev: Vec<deep_curve::TokenRevenueDistributed> = events_of(&meta);
+        assert_eq!((ev[0].base, ev[0].builder_amount, ev[0].builder_owed), (0, owed, 0));
+        let sm = check(&env, arrived, owed, "thawed");
+        assert_eq!(sm.builder_owed, 0);
+
+        // 5. and from then on as normal
+        credit_tokens(&mut env, &vault_ata, 50_001);
+        arrived += 50_001;
+        env.distribute_token(mint, program).expect("normal");
+        let sm = check(&env, arrived, arrived / 10, "normal");
+        assert_eq!(sm.builder_owed, 0);
+        // only dust left: nothing to do
+        assert_eq!(
+            env.distribute_token(mint, program).unwrap_err(),
+            custom(DeepError::BelowMinDistribute)
+        );
+    }
+}
+
+/// Only approved quote mints (a deep-curve QuoteConfig for that very mint and token program)
+/// can be split by `distribute_token`; WSOL never (SOL revenue leaves through `distribute`).
+/// A destination that is the vault's own ATA for the mint, or the mint's SplitterMint /
+/// QuoteConfig PDA, is refused at distribution time.
+#[test]
+fn distribute_token_refuses_mints_that_are_not_approved_quotes() {
+    let mut env = Env::new();
+    let program = anchor_spl::token::ID;
+    let (mint, vault_ata) = approved_quote(&mut env, &program);
+    credit_tokens(&mut env, &vault_ata, 1_000);
+    let tw = env.treasury_wallet.pubkey();
+    raw_token_account(&mut env, &tw, &mint, &program, 0);
+
+    // no QuoteConfig
+    let bare = Pubkey::new_unique();
+    raw_mint(&mut env, bare, program, 6, 0);
+    let bare_vault = raw_token_account(&mut env, &fee_vault_pda(), &bare, &program, 1_000);
+    raw_token_account(&mut env, &deep_curve::BUILDER_WALLET, &bare, &program, 0);
+    raw_token_account(&mut env, &tw, &bare, &program, 0);
+    assert_eq!(
+        env.distribute_token(bare, program).unwrap_err(),
+        anchor_lang::error::ErrorCode::AccountNotInitialized as u32
+    );
+    // a look-alike at the PDA owned by another program, or with another discriminator
+    let qc = quote_config_pda(&bare);
+    write_quote_config(&mut env, &bare, &program, 6);
+    let mut acc = env.svm.get_account(&qc).unwrap();
+    acc.owner = Pubkey::new_unique();
+    env.svm.set_account(qc, acc.clone()).unwrap();
+    assert_eq!(
+        env.distribute_token(bare, program).unwrap_err(),
+        anchor_lang::error::ErrorCode::AccountOwnedByWrongProgram as u32
+    );
+    acc.owner = deep_curve::ID;
+    acc.data[..8].copy_from_slice(&[9; 8]);
+    env.svm.set_account(qc, acc).unwrap();
+    assert_eq!(
+        env.distribute_token(bare, program).unwrap_err(),
+        anchor_lang::error::ErrorCode::AccountDiscriminatorMismatch as u32
+    );
+    // a QuoteConfig naming another token program, or other decimals
+    write_quote_config(&mut env, &bare, &TOKEN_2022, 6);
+    assert_eq!(
+        env.distribute_token(bare, program).unwrap_err(),
+        custom(DeepError::QuoteNotApproved)
+    );
+    write_quote_config(&mut env, &bare, &program, 9);
+    assert_eq!(
+        env.distribute_token(bare, program).unwrap_err(),
+        custom(DeepError::QuoteNotApproved)
+    );
+    assert_eq!(token_amount_at(&env, &bare_vault), 1_000, "nothing moved");
+
+    // WSOL, even with a QuoteConfig
+    write_quote_config(&mut env, &NATIVE_MINT, &program, 9);
+    raw_token_account(&mut env, &deep_curve::BUILDER_WALLET, &NATIVE_MINT, &program, 0);
+    raw_token_account(&mut env, &tw, &NATIVE_MINT, &program, 0);
+    assert_eq!(
+        env.distribute_token(NATIVE_MINT, program).unwrap_err(),
+        custom(DeepError::QuoteNotApproved)
+    );
+
+    // destinations that could never sign for a payout of this mint
+    let never = deep_curve::never_a_destination_for_mint(&deep_curve::ID, &mint, &program);
+    for bad in [vault_ata, splitter_mint_pda(&mint), quote_config_pda(&mint)] {
+        assert!(never.contains(&bad));
+        env.update_splitter_now(splitter_params(&[(bad, 10_000)]))
+            .expect("not refusable at queue time without the mint");
+        raw_token_account(&mut env, &bad, &mint, &program, 0);
+        assert_eq!(
+            env.distribute_token(mint, program).unwrap_err(),
+            custom(DeepError::InvalidDestination),
+            "{bad}"
+        );
+        assert_eq!(token_amount_at(&env, &vault_ata), 1_000);
+    }
+    // back to an ordinary wallet: the approved mint splits
+    env.update_splitter_now(splitter_params(&[(tw, 10_000)])).unwrap();
+    env.distribute_token(mint, program).expect("approved mint");
+    assert_eq!(env.token_balance(&tw, &mint), 900);
+    assert_eq!(env.token_balance(&deep_curve::BUILDER_WALLET, &mint), 100);
+}
+
+/// `withdraw_vault_tokens` refuses an approved quote mint (its revenue leaves only through
+/// `distribute_token`, under the 90/10 split) but still drains any other token exactly.
+#[test]
+fn withdraw_vault_tokens_refuses_approved_quote_mints() {
+    let mut env = Env::new();
+    let program = anchor_spl::token::ID;
+    let admin = env.admin.insecure_clone();
+    let ap = admin.pubkey();
+    let fr = env.fee_recipient.pubkey();
+    let fv = fee_vault_pda();
+    let wd = |mint: Pubkey, amount: u64| Instruction {
+        program_id: deep_curve::ID,
+        accounts: deep_curve::accounts::WithdrawVaultTokens {
+            event_authority: curve_event_authority(),
+            program: deep_curve::ID,
+            admin: ap,
+            config: config_pda(),
+            splitter: splitter_pda(),
+            fee_vault: fv,
+            mint,
+            vault_token: get_associated_token_address(&fv, &mint),
+            recipient_token: get_associated_token_address(&fr, &mint),
+            token_program: anchor_spl::token::ID,
+            quote_config: quote_config_pda(&mint),
+        }
+        .to_account_metas(None),
+        data: deep_curve::instruction::WithdrawVaultTokens { amount }.data(),
+    };
+    let (quote, vault_ata) = approved_quote(&mut env, &program);
+    credit_tokens(&mut env, &vault_ata, 5_000);
+    raw_token_account(&mut env, &fr, &quote, &program, 0);
+    assert_eq!(
+        env.send(wd(quote, 5_000), &[&admin]).unwrap_err(),
+        custom(DeepError::QuoteMintSplitOnly)
+    );
+    assert_eq!(token_amount_at(&env, &vault_ata), 5_000);
+    // a wrong quote_config address is refused by its seeds
+    let mut ix = wd(quote, 1);
+    let n = ix.accounts.len();
+    let qc_index = ix
+        .accounts
+        .iter()
+        .position(|m| m.pubkey == quote_config_pda(&quote))
+        .unwrap();
+    assert!(qc_index < n);
+    ix.accounts[qc_index].pubkey = Pubkey::new_unique();
+    assert_eq!(
+        env.send(ix, &[&admin]).unwrap_err(),
+        anchor_lang::error::ErrorCode::ConstraintSeeds as u32
+    );
+
+    // any other token: drained exactly to the fee recipient
+    let other = Pubkey::new_unique();
+    raw_mint(&mut env, other, program, 6, 0);
+    let other_vault = raw_token_account(&mut env, &fv, &other, &program, 4_321);
+    raw_token_account(&mut env, &fr, &other, &program, 0);
+    env.send(wd(other, 4_321), &[&admin]).expect("not a quote");
+    assert_eq!(token_amount_at(&env, &other_vault), 0);
+    assert_eq!(env.token_balance(&fr, &other), 4_321);
 }

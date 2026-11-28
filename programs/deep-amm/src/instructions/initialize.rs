@@ -179,8 +179,8 @@ pub struct Initialize<'info> {
     // pub support_mint1_associated: Account<'info, SupportMintAssociated>,
 }
 
-pub fn initialize(
-    ctx: Context<Initialize>,
+pub fn initialize<'info>(
+    ctx: Context<'info, Initialize<'info>>,
     init_amount_0: u64,
     init_amount_1: u64,
     open_time: u64,
@@ -198,9 +198,11 @@ pub fn initialize(
 ///   most `MAX_REWARD_RATE`);
 /// * the reward recipient is derived here, never passed: the pool's creator (the signer) for
 ///   Creator; for Holder the deep-rewards holder vault of the NON-quote token, and only when
-///   the quote is WSOL (`HolderRewardsNeedSolQuote` otherwise).
-pub fn initialize_v1(
-    ctx: Context<Initialize>,
+///   the (token, quote) deep-rewards distributor exists and is passed as a remaining account
+///   (`HolderRewardsNeedDistributor` for a WSOL quote, `HolderRewardsNeedSolQuote` for any
+///   other quote, otherwise).
+pub fn initialize_v1<'info>(
+    ctx: Context<'info, Initialize<'info>>,
     init_amount_0: u64,
     init_amount_1: u64,
     open_time: u64,
@@ -239,16 +241,24 @@ pub fn initialize_v1(
         ErrorCode::RewardRateAboveMax
     );
     let recipient = if reward_model == REWARD_MODEL_HOLDER {
-        require!(quote_mint == wsol, ErrorCode::HolderRewardsNeedSolQuote);
         // DEEP (F3): anyone can open this pool, so its reward fees must have a way out
-        // before the first one accrues: the (token, SOL) distributor of deep-rewards must
+        // before the first one accrues: the (token, quote) distributor of deep-rewards must
         // exist already (remaining account). Without it the fees would sit in the token's
         // holder vault until DEEP chose to create one, which may be never for a mint DEEP
-        // does not serve.
-        require!(
-            crate::deep_keys::has_distributor(ctx.remaining_accounts, &base_mint, &quote_mint),
-            ErrorCode::HolderRewardsNeedDistributor
-        );
+        // does not serve; and a quote token without a distributor there is "stray" to
+        // deep-rewards `recover_stray`.
+        // Multi-quote curves (docs/MULTI_QUOTE.md section 5): any quote, SOL or a token, as
+        // long as that distributor exists. deep-rewards creates it permissionlessly for the
+        // launch pairs DEEP approved (deep-curve `QuoteConfig`), by its admin otherwise. The
+        // error keeps its pre-multi-quote meaning for a pair without WSOL:
+        // `HolderRewardsNeedSolQuote` = "not SOL, and no distributor for this quote".
+        if !crate::deep_keys::has_distributor(ctx.remaining_accounts, &base_mint, &quote_mint) {
+            return if quote_mint == wsol {
+                err!(ErrorCode::HolderRewardsNeedDistributor)
+            } else {
+                err!(ErrorCode::HolderRewardsNeedSolQuote)
+            };
+        }
         crate::deep_keys::holder_vault_address(&base_mint)
     } else {
         ctx.accounts.creator.key()
@@ -263,8 +273,8 @@ pub fn initialize_v1(
 }
 
 /// The body of upstream's `initialize`, unchanged except for the last step (DEEP V1).
-fn initialize_pool(
-    ctx: Context<Initialize>,
+fn initialize_pool<'info>(
+    ctx: Context<'info, Initialize<'info>>,
     init_amount_0: u64,
     init_amount_1: u64,
     mut open_time: u64,
@@ -343,6 +353,7 @@ fn initialize_pool(
         ctx.accounts.token_0_program.to_account_info(),
         init_amount_0,
         ctx.accounts.token_0_mint.decimals,
+        ctx.remaining_accounts,
     )?;
 
     transfer_from_user_to_pool_vault(
@@ -353,6 +364,7 @@ fn initialize_pool(
         ctx.accounts.token_1_program.to_account_info(),
         init_amount_1,
         ctx.accounts.token_1_mint.decimals,
+        ctx.remaining_accounts,
     )?;
 
     let token_0_vault =

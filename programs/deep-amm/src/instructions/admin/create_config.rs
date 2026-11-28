@@ -95,6 +95,8 @@ pub fn create_amm_config_v1(
     amm_config.sell_protocol_fee_rate = sell_protocol_fee_rate;
     // the current maximum reward rate for new pools starts at the ceiling (param 14 lowers it)
     amm_config.max_reward_rate = crate::deep_keys::MAX_REWARD_RATE;
+    // the owner's referral share (2026-10-12), set when the config is created
+    amm_config.referral_share_bps = DEFAULT_REFERRAL_SHARE_BPS;
     amm_config.validate_v1_rates()?;
     amm_config.sync_legacy_mirror();
     Ok(())

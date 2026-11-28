@@ -86,7 +86,9 @@ pub struct CollectProtocolFeeToVault<'info> {
     pub token_program_2022: Program<'info, Token2022>,
 }
 
-pub fn collect_protocol_fee_to_vault(ctx: Context<CollectProtocolFeeToVault>) -> Result<()> {
+pub fn collect_protocol_fee_to_vault<'info>(
+    ctx: Context<'info, CollectProtocolFeeToVault<'info>>,
+) -> Result<()> {
     let owner = ctx.accounts.amm_config.protocol_owner;
     // A config not (yet) moved to the vault cannot be drained through this path.
     require_keys_eq!(
@@ -119,16 +121,20 @@ pub fn collect_protocol_fee_to_vault(ctx: Context<CollectProtocolFeeToVault>) ->
     );
 
     // What each side moves: its accrued fee when the recipient can take it, otherwise 0.
+    // DEEP: a side whose mint is paused by its issuer, or has an active transfer hook whose
+    // accounts were not passed, cannot move either; it stays accrued for a later call.
     let can_0 = can_receive(
         &ctx.accounts.recipient_token_0_account,
         mint_0.key,
         program_0.key,
-    );
+    ) && !mint_is_paused(&mint_0)
+        && hook_accounts_present(&mint_0, ctx.remaining_accounts);
     let can_1 = can_receive(
         &ctx.accounts.recipient_token_1_account,
         mint_1.key,
         program_1.key,
-    );
+    ) && !mint_is_paused(&mint_1)
+        && hook_accounts_present(&mint_1, ctx.remaining_accounts);
     let amount_0: u64;
     let amount_1: u64;
     let auth_bump: u8;
@@ -162,6 +168,7 @@ pub fn collect_protocol_fee_to_vault(ctx: Context<CollectProtocolFeeToVault>) ->
         amount_0,
         ctx.accounts.vault_0_mint.decimals,
         &[&[crate::AUTH_SEED.as_bytes(), &[auth_bump]]],
+        ctx.remaining_accounts,
     )?;
     transfer_from_pool_vault_to_user(
         ctx.accounts.authority.to_account_info(),
@@ -172,6 +179,7 @@ pub fn collect_protocol_fee_to_vault(ctx: Context<CollectProtocolFeeToVault>) ->
         amount_1,
         ctx.accounts.vault_1_mint.decimals,
         &[&[crate::AUTH_SEED.as_bytes(), &[auth_bump]]],
+        ctx.remaining_accounts,
     )?;
     Ok(())
 }

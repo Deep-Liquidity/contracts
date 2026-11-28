@@ -225,6 +225,33 @@ fn sdk_builders_match_anchor() {
         .to_account_metas(None),
         instruction::InitDistributor {}.data(),
     );
+    // multi-quote curves: anyone, with deep-curve's QuoteConfig of the reward mint appended
+    let tok_vault_spl = get_associated_token_address_with_program_id(&holder_vault, &usdc, &TOKEN);
+    let mut permissionless = accounts::InitDistributor {
+        authority: cranker,
+        config,
+        mint,
+        reward_mint: usdc,
+        holder_vault,
+        distributor: dist_tok,
+        vault_token_account: tok_vault_spl,
+        reward_token_program: TOKEN,
+        associated_token_program: ATA,
+        system_program: SYSTEM,
+    }
+    .to_account_metas(None);
+    let curve = Pubkey::find_program_address(
+        &[deep_rewards::BONDING_CURVE_SEED, mint.as_ref()],
+        &deep_rewards::DEEP_CURVE_PROGRAM_ID,
+    )
+    .0;
+    permissionless.push(AccountMeta::new_readonly(curve, false));
+    check(
+        &f,
+        "init_distributor_permissionless",
+        permissionless,
+        instruction::InitDistributor {}.data(),
+    );
     check(
         &f,
         "deposit_sol",
@@ -394,5 +421,5 @@ fn sdk_builders_match_anchor() {
         }
         .data(),
     );
-    assert_eq!(f["instructions"].as_object().unwrap().len(), 23, "every vector checked");
+    assert_eq!(f["instructions"].as_object().unwrap().len(), 24, "every vector checked");
 }

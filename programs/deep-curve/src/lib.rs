@@ -16,11 +16,59 @@ use anchor_spl::token::{self, Burn, Mint, MintTo, SetAuthority, Token, TokenAcco
 
 pub mod math;
 pub mod pyth;
+pub mod quote;
+pub mod referral;
 pub mod splitter;
 
+pub use quote::*;
+pub use referral::*;
 pub use splitter::*;
 
 use math::{Curve, Fees, FeesV1, MathError};
+
+/// Emits an Anchor event a second time as a self-CPI (Anchor's `event-cpi` channel): an
+/// instruction of this program whose data is `EVENT_IX_TAG_LE ‖ discriminator ‖ borsh(event)`,
+/// signed by the `["__event_authority"]` PDA (the program's own dispatcher accepts it and does
+/// nothing else). The runtime records inner instructions in full, so unlike the
+/// `Program data:` log line (cut at ~10 kB per transaction, docs/KNOWN_ISSUES.md IX-1) this
+/// copy is never lost. Every `emit!` of this program is paired with one of these, in the same
+/// order, so the two channels number a transaction's events identically.
+/// `event_authority` is the account `#[event_cpi]` adds to the instruction's accounts.
+pub fn emit_event_cpi<E: anchor_lang::Event>(
+    event: &E,
+    event_authority: &AccountInfo<'_>,
+) -> Result<()> {
+    let mut data = anchor_lang::event::EVENT_IX_TAG_LE.to_vec();
+    data.extend_from_slice(&event.data());
+    let ix = Instruction::new_with_bytes(
+        crate::ID,
+        &data,
+        vec![AccountMeta::new_readonly(*event_authority.key, true)],
+    );
+    invoke_signed(
+        &ix,
+        &[event_authority.clone()],
+        &[&[b"__event_authority", &[crate::EVENT_AUTHORITY_AND_BUMP.1]]],
+    )
+    .map_err(Into::into)
+}
+
+/// `emit!` (the log line today's readers decode) AND the same event through `emit_event_cpi`
+/// (never truncated). `$ctx` is the instruction's `Context`; its accounts carry
+/// `event_authority` (`#[event_cpi]`).
+#[macro_export]
+macro_rules! emit_both {
+    (auth = $auth:expr, $event:expr) => {{
+        let __event = $event;
+        anchor_lang::emit!(__event);
+        $crate::emit_event_cpi(&__event, $auth)?;
+    }};
+    ($ctx:expr, $event:expr) => {{
+        let __event = $event;
+        anchor_lang::emit!(__event);
+        $crate::emit_event_cpi(&__event, &$ctx.accounts.event_authority.to_account_info())?;
+    }};
+}
 
 #[cfg(not(feature = "no-entrypoint"))]
 solana_security_txt::security_txt! {
@@ -216,11 +264,14 @@ pub mod deep_curve {
         pending.queued_at = now;
         pending.params = params.clone();
         pending.bump = ctx.bumps.pending_config;
-        emit!(ConfigUpdateQueued {
-            eta,
-            queued_at: now,
-            params,
-        });
+        emit_both!(
+            ctx,
+            ConfigUpdateQueued {
+                eta,
+                queued_at: now,
+                params,
+            }
+        );
         Ok(())
     }
 
@@ -243,7 +294,7 @@ pub mod deep_curve {
         pending.active = false;
         let cfg = &mut ctx.accounts.config;
         cfg.apply(&params);
-        emit!(ConfigUpdated { admin: cfg.admin });
+        emit_both!(ctx, ConfigUpdated { admin: cfg.admin });
         Ok(())
     }
 
@@ -252,14 +303,14 @@ pub mod deep_curve {
         let pending = &mut ctx.accounts.pending_config;
         require!(pending.active, DeepError::NoPendingConfigUpdate);
         pending.active = false;
-        emit!(ConfigUpdateCancelled { eta: pending.eta });
+        emit_both!(ctx, ConfigUpdateCancelled { eta: pending.eta });
         Ok(())
     }
 
     /// Emergency pause. Blocks create/buy/sell; does not block creator fee claims.
     pub fn set_paused(ctx: Context<AdminOnly>, paused: bool) -> Result<()> {
         ctx.accounts.config.paused = paused;
-        emit!(PauseChanged { paused });
+        emit_both!(ctx, PauseChanged { paused });
         Ok(())
     }
 
@@ -274,7 +325,7 @@ pub mod deep_curve {
         let cfg = &mut ctx.accounts.config;
         cfg.admin = cfg.pending_admin;
         cfg.pending_admin = Pubkey::default();
-        emit!(ConfigUpdated { admin: cfg.admin });
+        emit_both!(ctx, ConfigUpdated { admin: cfg.admin });
         Ok(())
     }
 
@@ -356,15 +407,18 @@ pub mod deep_curve {
                 launch_fee <= max_launch_fee_lamports,
                 DeepError::LaunchFeeAboveMax
             );
-            emit!(LaunchFeeCharged {
-                mint: ctx.accounts.mint.key(),
-                creator: ctx.accounts.creator.key(),
-                usd_cents: cfg.launch_fee_usd_cents,
-                lamports: launch_fee,
-                price: p.price,
-                exponent: p.exponent,
-                publish_time: p.publish_time,
-            });
+            emit_both!(
+                ctx,
+                LaunchFeeCharged {
+                    mint: ctx.accounts.mint.key(),
+                    creator: ctx.accounts.creator.key(),
+                    usd_cents: cfg.launch_fee_usd_cents,
+                    lamports: launch_fee,
+                    price: p.price,
+                    exponent: p.exponent,
+                    publish_time: p.publish_time,
+                }
+            );
         }
 
         let mint_key = ctx.accounts.mint.key();
@@ -466,24 +520,35 @@ pub mod deep_curve {
             None,
         )?;
 
-        emit!(TokenCreated {
-            mint: mint_key,
-            creator: ctx.accounts.creator.key(),
-            name,
-            symbol,
-            uri,
-            curve_supply: cfg.curve_supply,
-            token_total_supply: cfg.token_total_supply,
-            reward_model,
-            reward_bps,
-        });
+        emit_both!(
+            ctx,
+            TokenCreated {
+                mint: mint_key,
+                creator: ctx.accounts.creator.key(),
+                name,
+                symbol,
+                uri,
+                curve_supply: cfg.curve_supply,
+                token_total_supply: cfg.token_total_supply,
+                reward_model,
+                reward_bps,
+                quote_mint: Pubkey::default(),
+            }
+        );
         Ok(())
     }
 
     /// Buy with an exact SOL budget. Charges less if capped by remaining supply.
-    pub fn buy(ctx: Context<Trade>, sol_in: u64, min_tokens_out: u64, deadline: i64) -> Result<()> {
+    pub fn buy<'info>(
+        ctx: Context<'info, Trade<'info>>,
+        sol_in: u64,
+        min_tokens_out: u64,
+        deadline: i64,
+    ) -> Result<()> {
         require!(!ctx.accounts.config.paused, DeepError::Paused);
         check_deadline(deadline)?;
+        // multi-quote: a token-quoted curve trades only through `buy_v2` / `sell_v2`
+        quote::require_sol_curve(&ctx.accounts.curve.to_account_info())?;
 
         let curve = &ctx.accounts.curve;
         let q = math::quote_buy(&curve.to_math(), sol_in, &curve.fees(true), min_tokens_out)
@@ -523,45 +588,72 @@ pub mod deep_curve {
             q.tokens_out,
         )?;
 
+        // Referral (docs/REFERRALS.md): part of DEEP's protocol fee to the trade's referrer,
+        // out of the curve PDA that just received it. 0 without a usable referral account.
+        let referral_paid = referral::pay_referral(
+            &ctx.accounts.curve.to_account_info(),
+            &ctx.accounts.event_authority.to_account_info(),
+            ctx.remaining_accounts,
+            ctx.accounts.config.referral_share_bps,
+            q.fees.protocol,
+            &ctx.accounts.user.key(),
+            &mint_key,
+            true,
+        )?;
+
         let curve = &mut ctx.accounts.curve;
         curve.set_from_math(&q.next);
         let routed = curve.accrue_fees(&q.fees)?;
+        curve.protocol_fees_unclaimed = curve
+            .protocol_fees_unclaimed
+            .checked_sub(referral_paid)
+            .ok_or(DeepError::Overflow)?;
         curve.assert_solvent()?;
 
-        emit!(TradeEvent {
-            mint: mint_key,
-            trader: ctx.accounts.user.key(),
-            is_buy: true,
-            sol_amount: q.sol_in,
-            token_amount: q.tokens_out,
-            protocol_fee: routed.protocol,
-            creator_fee: routed.creator,
-            virtual_sol_reserves: curve.virtual_sol_reserves,
-            virtual_token_reserves: curve.virtual_token_reserves,
-            real_sol_reserves: curve.real_sol_reserves,
-            real_token_reserves: curve.real_token_reserves,
-            timestamp: Clock::get()?.unix_timestamp,
-            reward_model: curve.reward_model,
-            holder_fee: routed.holder,
-        });
-        if curve.complete {
-            emit!(CurveCompleted {
+        emit_both!(
+            ctx,
+            TradeEvent {
                 mint: mint_key,
+                trader: ctx.accounts.user.key(),
+                is_buy: true,
+                sol_amount: q.sol_in,
+                token_amount: q.tokens_out,
+                protocol_fee: routed.protocol,
+                creator_fee: routed.creator,
+                virtual_sol_reserves: curve.virtual_sol_reserves,
+                virtual_token_reserves: curve.virtual_token_reserves,
                 real_sol_reserves: curve.real_sol_reserves,
-            });
+                real_token_reserves: curve.real_token_reserves,
+                timestamp: Clock::get()?.unix_timestamp,
+                reward_model: curve.reward_model,
+                holder_fee: routed.holder,
+                quote_mint: Pubkey::default(),
+            }
+        );
+        if curve.complete {
+            emit_both!(
+                ctx,
+                CurveCompleted {
+                    mint: mint_key,
+                    real_sol_reserves: curve.real_sol_reserves,
+                    quote_mint: Pubkey::default(),
+                }
+            );
         }
         Ok(())
     }
 
     /// Sell an exact token amount for at least `min_sol_out` lamports.
-    pub fn sell(
-        ctx: Context<Trade>,
+    pub fn sell<'info>(
+        ctx: Context<'info, Trade<'info>>,
         tokens_in: u64,
         min_sol_out: u64,
         deadline: i64,
     ) -> Result<()> {
         require!(!ctx.accounts.config.paused, DeepError::Paused);
         check_deadline(deadline)?;
+        // multi-quote: a token-quoted curve trades only through `buy_v2` / `sell_v2`
+        quote::require_sol_curve(&ctx.accounts.curve.to_account_info())?;
 
         let curve = &ctx.accounts.curve;
         let q = math::quote_sell(&curve.to_math(), tokens_in, &curve.fees(false), min_sol_out)
@@ -591,27 +683,45 @@ pub mod deep_curve {
             .add_lamports(q.sol_out)?;
 
         let mint_key = ctx.accounts.mint.key();
+        let referral_paid = referral::pay_referral(
+            &ctx.accounts.curve.to_account_info(),
+            &ctx.accounts.event_authority.to_account_info(),
+            ctx.remaining_accounts,
+            ctx.accounts.config.referral_share_bps,
+            q.fees.protocol,
+            &ctx.accounts.user.key(),
+            &mint_key,
+            false,
+        )?;
         let curve = &mut ctx.accounts.curve;
         curve.set_from_math(&q.next);
         let routed = curve.accrue_fees(&q.fees)?;
+        curve.protocol_fees_unclaimed = curve
+            .protocol_fees_unclaimed
+            .checked_sub(referral_paid)
+            .ok_or(DeepError::Overflow)?;
         curve.assert_solvent()?;
 
-        emit!(TradeEvent {
-            mint: mint_key,
-            trader: ctx.accounts.user.key(),
-            is_buy: false,
-            sol_amount: q.sol_out,
-            token_amount: tokens_in,
-            protocol_fee: routed.protocol,
-            creator_fee: routed.creator,
-            virtual_sol_reserves: curve.virtual_sol_reserves,
-            virtual_token_reserves: curve.virtual_token_reserves,
-            real_sol_reserves: curve.real_sol_reserves,
-            real_token_reserves: curve.real_token_reserves,
-            timestamp: Clock::get()?.unix_timestamp,
-            reward_model: curve.reward_model,
-            holder_fee: routed.holder,
-        });
+        emit_both!(
+            ctx,
+            TradeEvent {
+                mint: mint_key,
+                trader: ctx.accounts.user.key(),
+                is_buy: false,
+                sol_amount: q.sol_out,
+                token_amount: tokens_in,
+                protocol_fee: routed.protocol,
+                creator_fee: routed.creator,
+                virtual_sol_reserves: curve.virtual_sol_reserves,
+                virtual_token_reserves: curve.virtual_token_reserves,
+                real_sol_reserves: curve.real_sol_reserves,
+                real_token_reserves: curve.real_token_reserves,
+                timestamp: Clock::get()?.unix_timestamp,
+                reward_model: curve.reward_model,
+                holder_fee: routed.holder,
+                quote_mint: Pubkey::default(),
+            }
+        );
         Ok(())
     }
 
@@ -629,10 +739,13 @@ pub mod deep_curve {
             .fee_recipient
             .to_account_info()
             .add_lamports(amount)?;
-        emit!(ProtocolFeesWithdrawn {
-            recipient: ctx.accounts.fee_recipient.key(),
-            amount,
-        });
+        emit_both!(
+            ctx,
+            ProtocolFeesWithdrawn {
+                recipient: ctx.accounts.fee_recipient.key(),
+                amount,
+            }
+        );
         Ok(())
     }
 
@@ -640,6 +753,7 @@ pub mod deep_curve {
     /// vault, where `distribute` splits them (builder 10%, destinations 90%). Batched off the
     /// hot path so buys/sells never write a global account.
     pub fn sweep_protocol_fees(ctx: Context<SweepProtocolFees>) -> Result<()> {
+        quote::require_sol_curve(&ctx.accounts.curve.to_account_info())?;
         let amount = ctx.accounts.curve.protocol_fees_unclaimed;
         require!(amount > 0, DeepError::ZeroAmount);
         ctx.accounts.curve.protocol_fees_unclaimed = 0;
@@ -650,7 +764,14 @@ pub mod deep_curve {
             .add_lamports(amount)?;
         ctx.accounts.curve.assert_solvent()?;
         let mint = ctx.accounts.curve.mint;
-        emit!(ProtocolFeesSwept { mint, amount });
+        emit_both!(
+            ctx,
+            ProtocolFeesSwept {
+                mint,
+                amount,
+                quote_mint: Pubkey::default(),
+            }
+        );
         Ok(())
     }
 
@@ -661,6 +782,7 @@ pub mod deep_curve {
     /// that, the call succeeds as soon as the accrued amount alone covers it. Until then the
     /// fees stay on the curve, counted in `holder_fees_unclaimed`, never lost.
     pub fn sweep_holder_fees(ctx: Context<SweepHolderFees>) -> Result<()> {
+        quote::require_sol_curve(&ctx.accounts.curve.to_account_info())?;
         let amount = ctx.accounts.curve.holder_fees_unclaimed;
         require!(amount > 0, DeepError::ZeroAmount);
         require!(
@@ -680,11 +802,15 @@ pub mod deep_curve {
         ctx.accounts.curve.to_account_info().sub_lamports(amount)?;
         vault.add_lamports(amount)?;
         ctx.accounts.curve.assert_solvent()?;
-        emit!(HolderFeesSwept {
-            mint: ctx.accounts.curve.mint,
-            holder_vault: vault.key(),
-            amount,
-        });
+        emit_both!(
+            ctx,
+            HolderFeesSwept {
+                mint: ctx.accounts.curve.mint,
+                holder_vault: vault.key(),
+                amount,
+                quote_mint: Pubkey::default(),
+            }
+        );
         Ok(())
     }
 
@@ -715,6 +841,8 @@ pub mod deep_curve {
             d.copy_within(p..p + 2, layout::CONFIG_SELL_PROTOCOL_FEE_BPS);
             let m = layout::CONFIG_SELL_PROTOCOL_FEE_BPS + 2;
             d[m..m + 2].copy_from_slice(&math::MAX_REWARD_BPS.to_le_bytes());
+            // the owner's referral share (2026-10-12), set when the field is created
+            d[m + 2..m + 4].copy_from_slice(&math::DEFAULT_REFERRAL_SHARE_BPS.to_le_bytes());
         }
 
         let pc = ctx.accounts.pending_config.to_account_info();
@@ -740,6 +868,7 @@ pub mod deep_curve {
             let s = layout::PENDING_PARAMS + layout::PARAMS_SELL_PROTOCOL_FEE_BPS;
             d.copy_within(p..p + 2, s);
             d[s + 2..s + 4].copy_from_slice(&math::MAX_REWARD_BPS.to_le_bytes());
+            d[s + 4..s + 6].copy_from_slice(&math::DEFAULT_REFERRAL_SHARE_BPS.to_le_bytes());
             d[PENDING_CONFIG_V3_SIZE - 1] = bump;
         }
         Ok(())
@@ -789,6 +918,7 @@ pub mod deep_curve {
     }
 
     pub fn claim_creator_fees(ctx: Context<ClaimCreatorFees>) -> Result<()> {
+        quote::require_sol_curve(&ctx.accounts.curve.to_account_info())?;
         let amount = ctx.accounts.curve.creator_fees_unclaimed;
         require!(amount > 0, DeepError::ZeroAmount);
         ctx.accounts.curve.creator_fees_unclaimed = 0;
@@ -798,11 +928,54 @@ pub mod deep_curve {
             .to_account_info()
             .add_lamports(amount)?;
         ctx.accounts.curve.assert_solvent()?;
-        emit!(CreatorFeesClaimed {
-            mint: ctx.accounts.curve.mint,
-            creator: ctx.accounts.creator.key(),
-            amount,
-        });
+        emit_both!(
+            ctx,
+            CreatorFeesClaimed {
+                mint: ctx.accounts.curve.mint,
+                creator: ctx.accounts.creator.key(),
+                amount,
+                quote_mint: Pubkey::default(),
+            }
+        );
+        Ok(())
+    }
+
+    // ───────────── Referral share (src/referral.rs, docs/REFERRALS.md) ─────────────
+
+    /// The referrer creates its referral account (signed, pays the rent), UNAPPROVED. Once the
+    /// admin approves it, trades that name it pay it `Config.referral_share_bps` of DEEP's
+    /// protocol fee.
+    pub fn init_referral(ctx: Context<InitReferral>) -> Result<()> {
+        let r = &mut ctx.accounts.referral;
+        r.referrer = ctx.accounts.referrer.key();
+        r.bump = ctx.bumps.referral;
+        r.approved = false;
+        r.earned_total = 0;
+        r.claimed_total = 0;
+        Ok(())
+    }
+
+    /// ADMIN (Config admin; the Squads vault on mainnet): approves or revokes a partner's
+    /// referral account. Only an approved account earns; revoking never touches what it has
+    /// already accrued (still claimable, and `close_referral` returns everything).
+    pub fn set_referral_approved(
+        ctx: Context<SetReferralApproved>,
+        referrer: Pubkey,
+        approved: bool,
+    ) -> Result<()> {
+        ctx.accounts.referral.approved = approved;
+        emit_both!(ctx, ReferralApprovalChanged { referrer, approved });
+        Ok(())
+    }
+
+    /// The referrer takes everything its referral account holds above the rent minimum.
+    pub fn claim_referral(ctx: Context<ClaimReferral>) -> Result<()> {
+        referral::claim(ctx)
+    }
+
+    /// The referrer closes its referral account and gets every lamport in it (the unclaimed
+    /// share and the rent). Trades naming the closed account then pay no referral.
+    pub fn close_referral(_ctx: Context<CloseReferral>) -> Result<()> {
         Ok(())
     }
 
@@ -851,6 +1024,142 @@ pub mod deep_curve {
         splitter::withdraw_vault_tokens_handler(ctx, amount)
     }
 
+    // ───────────── Multi-quote curves (src/quote.rs, docs/MULTI_QUOTE.md) ─────────────
+    // Token-quoted curves use these `_v2` / new instructions; the SOL instructions above keep
+    // their account lists and refuse a token-quoted curve (`WrongQuote`).
+
+    /// ADMIN, NO timelock (owner decision 2026-11-24): creates the `QuoteConfig` of a quote
+    /// mint once. The mainnet admin is the Squads vault, whose own time lock guards this. Every
+    /// mint check runs. Later changes go through `queue_quote_config_update`.
+    pub fn create_quote_config(
+        ctx: Context<CreateQuoteConfig>,
+        params: QuoteConfigParams,
+    ) -> Result<()> {
+        quote::create_quote_config_handler(ctx, params)
+    }
+
+    /// Timelocked QuoteConfig change, step 1 (admin). Delay = `Config.timelock_seconds`.
+    pub fn queue_quote_config_update(
+        ctx: Context<QueueQuoteConfigUpdate>,
+        params: QuoteConfigParams,
+    ) -> Result<()> {
+        quote::queue_quote_config_update_handler(ctx, params)
+    }
+
+    /// Timelocked QuoteConfig change, step 2. PERMISSIONLESS after eta (within the grace).
+    pub fn apply_quote_config_update(ctx: Context<ApplyQuoteConfigUpdate>) -> Result<()> {
+        quote::apply_quote_config_update_handler(ctx)
+    }
+
+    /// Admin veto for a queued QuoteConfig change.
+    pub fn cancel_quote_config_update(ctx: Context<CancelQuoteConfigUpdate>) -> Result<()> {
+        quote::cancel_quote_config_update_handler(ctx)
+    }
+
+    /// `create_token` for a token-quoted curve (quote = an approved mint with a QuoteConfig).
+    /// The launch fee is still SOL and goes straight to the fee vault.
+    pub fn create_token_v2(
+        ctx: Context<CreateTokenV2>,
+        name: String,
+        symbol: String,
+        uri: String,
+        reward_model: u8,
+        reward_bps: u16,
+        max_launch_fee_lamports: u64,
+    ) -> Result<()> {
+        quote::create_token_v2_handler(
+            ctx,
+            name,
+            symbol,
+            uri,
+            reward_model,
+            reward_bps,
+            max_launch_fee_lamports,
+        )
+    }
+
+    /// `buy` of a token-quoted curve: `quote_in` quote base units.
+    pub fn buy_v2<'info>(
+        ctx: Context<'info, TradeV2<'info>>,
+        quote_in: u64,
+        min_tokens_out: u64,
+        deadline: i64,
+    ) -> Result<()> {
+        quote::buy_v2_handler(ctx, quote_in, min_tokens_out, deadline)
+    }
+
+    /// `sell` of a token-quoted curve: at least `min_quote_out` quote base units.
+    pub fn sell_v2<'info>(
+        ctx: Context<'info, TradeV2<'info>>,
+        tokens_in: u64,
+        min_quote_out: u64,
+        deadline: i64,
+    ) -> Result<()> {
+        quote::sell_v2_handler(ctx, tokens_in, min_quote_out, deadline)
+    }
+
+    /// `claim_creator_fees` of a token-quoted curve.
+    pub fn claim_creator_fees_v2(ctx: Context<ClaimCreatorFeesV2>) -> Result<()> {
+        quote::claim_creator_fees_v2_handler(ctx)
+    }
+
+    /// PERMISSIONLESS: `sweep_protocol_fees` of a token-quoted curve, to ATA(quote, fee vault).
+    pub fn sweep_protocol_fees_v2(ctx: Context<SweepProtocolFeesV2>) -> Result<()> {
+        quote::sweep_protocol_fees_v2_handler(ctx)
+    }
+
+    /// PERMISSIONLESS: `sweep_holder_fees` of a token-quoted Holder curve, to ATA(quote,
+    /// holder vault); requires the (mint, quote) deep-rewards distributor.
+    pub fn sweep_holder_fees_v2(ctx: Context<SweepHolderFeesV2>) -> Result<()> {
+        quote::sweep_holder_fees_v2_handler(ctx)
+    }
+
+    /// The referrer creates its token vault for one quote mint (signed, pays the rent).
+    pub fn init_referral_quote_vault(ctx: Context<InitReferralQuoteVault>) -> Result<()> {
+        quote::init_referral_quote_vault_handler(ctx)
+    }
+
+    /// The referrer takes its whole quote-token referral balance; `close` also closes the
+    /// emptied vault and returns its rent.
+    pub fn claim_referral_quote(ctx: Context<ClaimReferralQuote>, close: bool) -> Result<()> {
+        quote::claim_referral_quote_handler(ctx, close)
+    }
+
+    /// PERMISSIONLESS: buys the graduation rent of a completed token-quoted curve in SOL out of
+    /// its migration fee (DeepSwap `swap_base_output` through `QuoteConfig.sol_route_pool`,
+    /// bounded by the pool's TWAP), into the curve's `["grad_rent", mint]` PDA.
+    pub fn fund_graduation(ctx: Context<FundGraduation>) -> Result<()> {
+        quote::fund_graduation_handler(ctx)
+    }
+
+    /// PERMISSIONLESS: graduates a completed token-quoted curve into a (token, quote) DeepSwap
+    /// pool. For a Holder token pass the (mint, quote) distributor as the first remaining account.
+    pub fn graduate_v2<'info>(ctx: Context<'info, GraduateV2<'info>>) -> Result<()> {
+        quote::graduate_v2_handler(ctx)
+    }
+
+    /// PERMISSIONLESS: moves any SOL on a curve's `["grad_rent", mint]` PDA to the fee vault
+    /// whenever nobody needs it (the curve is not complete yet, it graduated, or it is
+    /// SOL-quoted); refused only between completion and graduation of a token curve.
+    pub fn sweep_grad_rent(ctx: Context<SweepGradRent>) -> Result<()> {
+        quote::sweep_grad_rent_handler(ctx)
+    }
+
+    /// PERMISSIONLESS: moves quote in a token curve's quote vault above what the curve owes
+    /// (real reserves - rent_quote_spent + unclaimed counters) to ATA(quote, fee vault), at any
+    /// time (security review L-4).
+    pub fn sweep_quote_excess(ctx: Context<SweepQuoteExcess>) -> Result<()> {
+        quote::sweep_quote_excess_handler(ctx)
+    }
+
+    /// Multi-quote (docs/MULTI_QUOTE.md 7). PERMISSIONLESS: splits the fee vault's balance of
+    /// an approved quote mint (one with a `QuoteConfig`) like `distribute`: the builder exactly
+    /// 10% of that mint's revenue over time, the rest to the destinations' ATAs for the mint by
+    /// bps. Destination ATAs follow in `remaining_accounts`, writable, in config order.
+    pub fn distribute_token<'info>(ctx: Context<'info, DistributeToken<'info>>) -> Result<()> {
+        splitter::distribute_token_handler(ctx)
+    }
+
     /// Graduates a completed curve into a deep-amm (DeepSwap CPMM) pool, non-custodially:
     /// the pool is created via CPI with `lp_sol` (as WSOL) and `lp_tokens` from
     /// `math::graduation_allocation`, every LP token received is burned (permanent
@@ -887,6 +1196,7 @@ pub mod deep_curve {
     /// the same transaction or right before the retry). Idempotent: a second call
     /// fails with `AlreadyGraduated`.
     pub fn graduate(ctx: Context<Graduate>) -> Result<()> {
+        quote::require_sol_curve(&ctx.accounts.curve.to_account_info())?;
         let curve = &ctx.accounts.curve;
         require!(curve.complete, DeepError::CurveNotComplete);
         require!(!curve.graduated, DeepError::AlreadyGraduated);
@@ -908,6 +1218,7 @@ pub mod deep_curve {
         let pool_seeds: &[&[u8]] = &[RAYDIUM_POOL_SEED, mint_key.as_ref(), &pool_bump];
         let pc_signer: &[&[&[u8]]] = &[pc_seeds];
         let a = ctx.accounts;
+        let event_authority = a.event_authority.to_account_info();
         let token_program = a.token_program.key();
 
         // 1. SOL: curve PDA → pool creator (direct; the curve is program-owned). The pool
@@ -1219,10 +1530,14 @@ pub mod deep_curve {
             a.curve.protocol_fees_unclaimed = 0;
             a.curve.to_account_info().sub_lamports(swept)?;
             a.fee_vault.to_account_info().add_lamports(swept)?;
-            emit!(ProtocolFeesSwept {
-                mint: mint_key,
-                amount: swept
-            });
+            emit_both!(
+                auth = &event_authority,
+                ProtocolFeesSwept {
+                    mint: mint_key,
+                    amount: swept,
+                    quote_mint: Pubkey::default(),
+                }
+            );
         }
         // A Holder token's curve reward fees go to its holder vault (`reward_recipient`),
         // under the same rule as `sweep_holder_fees`: the vault must end at or above the
@@ -1243,23 +1558,31 @@ pub mod deep_curve {
                 a.curve.holder_fees_unclaimed = 0;
                 a.curve.to_account_info().sub_lamports(held)?;
                 vault.add_lamports(held)?;
-                emit!(HolderFeesSwept {
-                    mint: mint_key,
-                    holder_vault: vault.key(),
-                    amount: held,
-                });
+                emit_both!(
+                    auth = &event_authority,
+                    HolderFeesSwept {
+                        mint: mint_key,
+                        holder_vault: vault.key(),
+                        amount: held,
+                        quote_mint: Pubkey::default(),
+                    }
+                );
             }
         }
         a.curve.assert_solvent()?;
 
-        emit!(Graduated {
-            mint: mint_key,
-            lp_sol: alloc.lp_sol,
-            lp_tokens: alloc.lp_tokens,
-            burned_tokens: alloc.burn_tokens,
-            migration_fee: alloc.migration_fee,
-            timestamp: Clock::get()?.unix_timestamp,
-        });
+        emit_both!(
+            auth = &event_authority,
+            Graduated {
+                mint: mint_key,
+                lp_sol: alloc.lp_sol,
+                lp_tokens: alloc.lp_tokens,
+                burned_tokens: alloc.burn_tokens,
+                migration_fee: alloc.migration_fee,
+                timestamp: Clock::get()?.unix_timestamp,
+                quote_mint: Pubkey::default(),
+            }
+        );
         Ok(())
     }
 }
@@ -1362,8 +1685,10 @@ pub struct Config {
     /// config timelock. It applies to new launches only: a live curve keeps its rate, and
     /// `graduate` never looks at it.
     pub max_reward_bps: u16,
-    /// RESERVED (v3 layout): stored, read by no instruction.
-    pub reserved_bps: u16,
+    /// The referrer's share of DEEP's protocol fee on a trade that names a referral account,
+    /// bps of DEEP's fee (not a trader fee), at most `math::MAX_REFERRAL_SHARE_BPS` (50%).
+    /// Changed only through the config timelock. Formerly `reserved_bps` (same bytes).
+    pub referral_share_bps: u16,
 }
 
 impl Config {
@@ -1383,7 +1708,7 @@ impl Config {
         self.launch_fee_usd_cents = p.launch_fee_usd_cents;
         self.sell_protocol_fee_bps = p.sell_protocol_fee_bps;
         self.max_reward_bps = p.max_reward_bps;
-        self.reserved_bps = p.reserved_bps;
+        self.referral_share_bps = p.referral_share_bps;
     }
 }
 
@@ -1408,8 +1733,9 @@ pub struct ConfigParams {
     pub sell_protocol_fee_bps: u16,
     /// Appended in v3: the current maximum reward rate for new launches (<= 500).
     pub max_reward_bps: u16,
-    /// Appended in v3. RESERVED: stored, read by no instruction.
-    pub reserved_bps: u16,
+    /// Appended in v3 (formerly `reserved_bps`): the referrer's share of DEEP's protocol fee,
+    /// bps, at most `math::MAX_REFERRAL_SHARE_BPS`.
+    pub referral_share_bps: u16,
 }
 
 impl ConfigParams {
@@ -1429,6 +1755,10 @@ impl ConfigParams {
         require!(
             self.max_reward_bps <= math::MAX_REWARD_BPS,
             DeepError::InvalidRewardRate
+        );
+        require!(
+            self.referral_share_bps <= math::MAX_REFERRAL_SHARE_BPS,
+            DeepError::ReferralShareAboveCap
         );
         require!(self.migration_fee_bps <= 500, DeepError::InvalidParams);
         require!(self.decimals <= 9, DeepError::InvalidParams);
@@ -1605,6 +1935,8 @@ impl<'info> Solvency for Account<'info, BondingCurve> {
 
 // ─────────────────────────── accounts ───────────────────────────
 
+// No `#[event_cpi]`: this one-time instruction already ran on every cluster and its struct
+// has its own `program` account (the program being initialised), so its event is log-only.
 #[derive(Accounts)]
 pub struct InitializeConfig<'info> {
     #[account(mut)]
@@ -1620,6 +1952,7 @@ pub struct InitializeConfig<'info> {
     pub system_program: Program<'info, System>,
 }
 
+#[event_cpi]
 #[derive(Accounts)]
 pub struct WithdrawProtocolFees<'info> {
     pub admin: Signer<'info>,
@@ -1632,6 +1965,7 @@ pub struct WithdrawProtocolFees<'info> {
     pub fee_recipient: UncheckedAccount<'info>,
 }
 
+#[event_cpi]
 #[derive(Accounts)]
 pub struct QueueConfigUpdate<'info> {
     #[account(mut)]
@@ -1649,6 +1983,7 @@ pub struct QueueConfigUpdate<'info> {
     pub system_program: Program<'info, System>,
 }
 
+#[event_cpi]
 #[derive(Accounts)]
 pub struct ApplyConfigUpdate<'info> {
     #[account(mut, seeds = [CONFIG_SEED], bump = config.bump)]
@@ -1657,6 +1992,7 @@ pub struct ApplyConfigUpdate<'info> {
     pub pending_config: Account<'info, PendingConfig>,
 }
 
+#[event_cpi]
 #[derive(Accounts)]
 pub struct CancelConfigUpdate<'info> {
     pub admin: Signer<'info>,
@@ -1666,6 +2002,7 @@ pub struct CancelConfigUpdate<'info> {
     pub pending_config: Account<'info, PendingConfig>,
 }
 
+#[event_cpi]
 #[derive(Accounts)]
 pub struct AdminOnly<'info> {
     pub admin: Signer<'info>,
@@ -1673,6 +2010,7 @@ pub struct AdminOnly<'info> {
     pub config: Account<'info, Config>,
 }
 
+#[event_cpi]
 #[derive(Accounts)]
 pub struct AcceptAdmin<'info> {
     pub pending_admin: Signer<'info>,
@@ -1686,6 +2024,7 @@ pub struct AcceptAdmin<'info> {
     pub config: Account<'info, Config>,
 }
 
+#[event_cpi]
 #[derive(Accounts)]
 pub struct CreateToken<'info> {
     #[account(mut)]
@@ -1734,6 +2073,7 @@ pub struct CreateToken<'info> {
     pub rent: Sysvar<'info, Rent>,
 }
 
+#[event_cpi]
 #[derive(Accounts)]
 pub struct Trade<'info> {
     #[account(mut)]
@@ -1762,6 +2102,7 @@ pub struct Trade<'info> {
     pub system_program: Program<'info, System>,
 }
 
+#[event_cpi]
 #[derive(Accounts)]
 pub struct SweepProtocolFees<'info> {
     #[account(mut, seeds = [CURVE_SEED, curve.mint.as_ref()], bump = curve.bump)]
@@ -1772,6 +2113,7 @@ pub struct SweepProtocolFees<'info> {
     pub fee_vault: SystemAccount<'info>,
 }
 
+#[event_cpi]
 #[derive(Accounts)]
 pub struct SweepHolderFees<'info> {
     #[account(mut, seeds = [CURVE_SEED, curve.mint.as_ref()], bump = curve.bump)]
@@ -1812,6 +2154,7 @@ pub struct MigrateCurve<'info> {
     pub system_program: Program<'info, System>,
 }
 
+#[event_cpi]
 #[derive(Accounts)]
 pub struct ClaimCreatorFees<'info> {
     #[account(mut)]
@@ -1827,6 +2170,7 @@ pub struct ClaimCreatorFees<'info> {
 
 /// PERMISSIONLESS: no signer account. Every account is pinned by seeds or address, here or by
 /// deep-amm; the transaction's fee payer is not part of the instruction and gains nothing.
+#[event_cpi]
 #[derive(Accounts)]
 pub struct Graduate<'info> {
     #[account(seeds = [CONFIG_SEED], bump = config.bump)]
@@ -1946,6 +2290,8 @@ pub struct TokenCreated {
     pub reward_model: u8,
     /// Appended (DEEP V1, sixth round): the reward rate the creator chose, bps per side.
     pub reward_bps: u16,
+    /// Appended (multi-quote): the curve's quote asset; `Pubkey::default()` = native SOL.
+    pub quote_mint: Pubkey,
 }
 
 #[event]
@@ -1968,6 +2314,9 @@ pub struct TradeEvent {
     /// `creator_fee` is 0); 0 otherwise. `protocol_fee + creator_fee + holder_fee` is the
     /// whole fee of the trade.
     pub holder_fee: u64,
+    /// Appended (multi-quote): the curve's quote asset; `Pubkey::default()` = native SOL.
+    /// `sol_amount`, the fees and the `*_sol_reserves` are in this asset's base units.
+    pub quote_mint: Pubkey,
 }
 
 #[event]
@@ -1975,12 +2324,16 @@ pub struct HolderFeesSwept {
     pub mint: Pubkey,
     pub holder_vault: Pubkey,
     pub amount: u64,
+    /// Appended (multi-quote): `Pubkey::default()` = native SOL.
+    pub quote_mint: Pubkey,
 }
 
 #[event]
 pub struct CurveCompleted {
     pub mint: Pubkey,
     pub real_sol_reserves: u64,
+    /// Appended (multi-quote): `Pubkey::default()` = native SOL.
+    pub quote_mint: Pubkey,
 }
 
 #[event]
@@ -1988,6 +2341,8 @@ pub struct CreatorFeesClaimed {
     pub mint: Pubkey,
     pub creator: Pubkey,
     pub amount: u64,
+    /// Appended (multi-quote): `Pubkey::default()` = native SOL.
+    pub quote_mint: Pubkey,
 }
 
 #[event]
@@ -2000,6 +2355,8 @@ pub struct ProtocolFeesWithdrawn {
 pub struct ProtocolFeesSwept {
     pub mint: Pubkey,
     pub amount: u64,
+    /// Appended (multi-quote): `Pubkey::default()` = native SOL.
+    pub quote_mint: Pubkey,
 }
 
 #[event]
@@ -2022,6 +2379,9 @@ pub struct Graduated {
     pub burned_tokens: u64,
     pub migration_fee: u64,
     pub timestamp: i64,
+    /// Appended (multi-quote): `Pubkey::default()` = native SOL; `lp_sol` and
+    /// `migration_fee` are in this asset's base units.
+    pub quote_mint: Pubkey,
 }
 
 // ──────────────────────────── errors ────────────────────────────
@@ -2120,6 +2480,39 @@ pub enum DeepError {
     LaunchFeeAboveMax,
     #[msg("Parameters under which a completed curve could not graduate (no SOL or tokens left for the pool)")]
     GraduationImpossible,
+    // ── Referral share (appended; never renumber) ──
+    #[msg("Referral share is above the 50% ceiling of DEEP's protocol fee")]
+    ReferralShareAboveCap,
+    // ── Multi-quote curves (appended; never renumber) ──
+    #[msg("Wrong instruction for this curve's quote (SOL vs token), or the wrong quote mint")]
+    WrongQuote,
+    #[msg("Quote mint refused by the extension / issuer-control policy")]
+    QuoteMintNotAllowed,
+    #[msg("New launches are disabled for this quote asset")]
+    QuoteLaunchesDisabled,
+    #[msg("Quote mint decimals or token program differ from its QuoteConfig")]
+    QuoteMintChanged,
+    #[msg("Route pool is not a DeepSwap pool of this quote and WSOL")]
+    InvalidRoutePool,
+    #[msg("Route pool has no TWAP window yet: it needs two swaps at least 900 s apart within the last hour (or send SOL to grad_rent)")]
+    NoTwap,
+    #[msg("The migration fee does not cover the graduation rent swap; send SOL to grad_rent")]
+    MigrationFeeBelowRent,
+    #[msg("Rent slippage bound above the cap")]
+    RentSlippageAboveCap,
+    #[msg("The (token, quote) deep-rewards distributor does not exist yet")]
+    DistributorMissing,
+    // ── Multi-quote fee splitter, distribute_token (appended; never renumber) ──
+    #[msg("Mint is not an approved quote asset (no matching QuoteConfig)")]
+    QuoteNotApproved,
+    #[msg("An approved quote mint leaves the fee vault only through distribute_token")]
+    QuoteMintSplitOnly,
+    // ── sweep_grad_rent (appended; never renumber) ──
+    #[msg("grad_rent holds this completed token curve's graduation rent (not graduated yet)")]
+    GradRentInUse,
+    // ── Multi-quote security review 2026-11-25 (appended; never renumber) ──
+    #[msg("Route pool's TWAP is stale (no swap within the last hour): it needs two swaps at least 900 s apart (or send SOL to grad_rent)")]
+    StaleRoutePool,
 }
 
 impl From<pyth::PriceError> for DeepError {
@@ -2187,7 +2580,7 @@ mod layout_tests {
             launch_fee_usd_cents: 0x4444,
             sell_protocol_fee_bps: 0x5555,
             max_reward_bps: 0x6666,
-            reserved_bps: 0x7777,
+            referral_share_bps: 0x7777,
         };
         let mut p = Vec::new();
         params.serialize(&mut p).unwrap();
@@ -2217,7 +2610,7 @@ mod layout_tests {
             launch_fee_usd_cents: 0,
             sell_protocol_fee_bps: 0,
             max_reward_bps: 0,
-            reserved_bps: 0,
+            referral_share_bps: 0,
         };
         cfg.apply(&params);
         let mut d = Vec::new();

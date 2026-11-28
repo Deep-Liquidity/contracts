@@ -1,4 +1,4 @@
-use super::swap_base_input::{emit_swap_fees_v1, swap_fee_model, Swap};
+use super::swap_base_input::{swap_fee_model, swap_fees_v1, Swap};
 use crate::curve::calculator::CurveCalculator;
 use crate::error::ErrorCode;
 use crate::states::*;
@@ -6,8 +6,8 @@ use crate::utils::token::*;
 use anchor_lang::prelude::*;
 use anchor_lang::solana_program;
 
-pub fn swap_base_output(
-    ctx: Context<Swap>,
+pub fn swap_base_output<'info>(
+    ctx: Context<'info, Swap<'info>>,
     max_amount_in: u64,
     amount_out_received: u64,
 ) -> Result<()> {
@@ -132,9 +132,45 @@ pub fn swap_base_output(
     let (output_transfer_amount, output_transfer_fee) =
         (amount_out_with_transfer_fee, out_transfer_fee);
 
+    // DEEP (docs/REFERRALS.md): referral accounts, when present, come first in the remaining
+    // accounts; the rest are transfer-hook accounts. On a V1 swap a usable referral takes its
+    // share of DEEP's protocol fee (quote token) before the rest accrues for DEEP.
+    let (referral_accounts, hook_accounts) =
+        crate::instructions::split_referral_accounts(ctx.remaining_accounts);
+    let protocol_fee_total = u64::try_from(result.protocol_fee).unwrap();
+    let (quote_mint_info, quote_program_info, quote_vault_info, quote_decimals) =
+        if is_creator_fee_on_input {
+            (
+                ctx.accounts.input_token_mint.to_account_info(),
+                ctx.accounts.input_token_program.to_account_info(),
+                ctx.accounts.input_vault.to_account_info(),
+                ctx.accounts.input_token_mint.decimals,
+            )
+        } else {
+            (
+                ctx.accounts.output_token_mint.to_account_info(),
+                ctx.accounts.output_token_program.to_account_info(),
+                ctx.accounts.output_vault.to_account_info(),
+                ctx.accounts.output_token_mint.decimals,
+            )
+        };
+    let referral = if is_v1 {
+        crate::instructions::resolve_swap_referral(
+            referral_accounts,
+            quote_mint_info.key,
+            quote_program_info.key,
+            ctx.accounts.amm_config.referral_share_bps,
+            protocol_fee_total,
+            ctx.accounts.payer.key,
+        )
+    } else {
+        None
+    };
+    let referral_amount = referral.as_ref().map_or(0, |r| r.amount);
+
     if is_v1 {
         pool_state.update_fees_v1(
-            u64::try_from(result.protocol_fee).unwrap(),
+            protocol_fee_total - referral_amount,
             u64::try_from(result.creator_fee).unwrap(),
             trade_direction,
             is_creator_fee_on_input,
@@ -148,7 +184,7 @@ pub fn swap_base_output(
         )?;
     }
 
-    emit!(SwapEvent {
+    let swap_event = SwapEvent {
         pool_id,
         input_vault_before: total_input_token_amount,
         output_vault_before: total_output_token_amount,
@@ -162,9 +198,9 @@ pub fn swap_base_output(
         trade_fee: u64::try_from(result.trade_fee).unwrap(),
         creator_fee: u64::try_from(result.creator_fee).unwrap(),
         creator_fee_on_input: is_creator_fee_on_input,
-    });
-    if is_v1 {
-        emit_swap_fees_v1(
+    };
+    let fees_v1 = if is_v1 {
+        Some(swap_fees_v1(
             pool_id,
             pool_state,
             &result,
@@ -174,8 +210,15 @@ pub fn swap_base_output(
             } else {
                 ctx.accounts.output_token_mint.key()
             },
-        );
-    }
+        ))
+    } else {
+        None
+    };
+    super::swap_base_input::emit_swap_events(
+        &ctx.accounts.event_authority.to_account_info(),
+        swap_event,
+        fees_v1,
+    )?;
     require_gte!(constant_after, constant_before);
 
     transfer_from_user_to_pool_vault(
@@ -186,6 +229,7 @@ pub fn swap_base_output(
         ctx.accounts.input_token_program.to_account_info(),
         input_transfer_amount,
         ctx.accounts.input_token_mint.decimals,
+        hook_accounts,
     )?;
 
     transfer_from_pool_vault_to_user(
@@ -197,7 +241,25 @@ pub fn swap_base_output(
         output_transfer_amount,
         ctx.accounts.output_token_mint.decimals,
         &[&[crate::AUTH_SEED.as_bytes(), &[pool_state.auth_bump]]],
+        hook_accounts,
     )?;
+
+    if let Some(r) = &referral {
+        crate::instructions::pay_swap_referral(
+            r,
+            &ctx.accounts.event_authority.to_account_info(),
+            ctx.accounts.authority.to_account_info(),
+            quote_vault_info,
+            quote_mint_info,
+            quote_program_info,
+            quote_decimals,
+            pool_state.auth_bump,
+            pool_id,
+            ctx.accounts.payer.key(),
+            is_creator_fee_on_input,
+            protocol_fee_total,
+        )?;
+    }
 
     // update the previous price to the observation
     ctx.accounts.observation_state.load_mut()?.update(

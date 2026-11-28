@@ -220,6 +220,39 @@ pub fn validate_fee_schedule(
     Ok(())
 }
 
+/// Hard ceiling of the referral share: the part of DEEP's OWN protocol fee a trade's referrer
+/// receives (50%). Only a program upgrade changes it; the admin sets the current share at or
+/// under it (`Config.referral_share_bps`, through the config timelock).
+pub const MAX_REFERRAL_SHARE_BPS: u16 = 5_000;
+/// The owner's referral share (2026-10-12): 20% of DEEP's protocol fee.
+pub const DEFAULT_REFERRAL_SHARE_BPS: u16 = 2_000;
+
+/// A protocol fee split between a referrer and DEEP. The trader pays the same either way.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ReferralSplit {
+    /// To the referrer: `protocol_fee × share / 10_000`, rounded DOWN.
+    pub referral: u64,
+    /// What stays DEEP's: the rest, so the remainder of the rounding is DEEP's.
+    pub protocol: u64,
+}
+
+/// Splits DEEP's protocol fee of one trade with its referrer. `referral + protocol` always
+/// equals `protocol_fee`.
+pub fn referral_split(protocol_fee: u64, share_bps: u16) -> MathResult<ReferralSplit> {
+    if share_bps > MAX_REFERRAL_SHARE_BPS {
+        return Err(MathError::InvalidFee);
+    }
+    let referral = (protocol_fee as u128)
+        .checked_mul(share_bps as u128)
+        .ok_or(MathError::Overflow)?
+        / BPS_DENOMINATOR;
+    let referral = u64::try_from(referral).map_err(|_| MathError::Overflow)?;
+    Ok(ReferralSplit {
+        referral,
+        protocol: protocol_fee - referral,
+    })
+}
+
 /// Routes the reward part of a fee (`FeeSplit.creator`) by reward model.
 pub fn route_fees(reward_model: u8, fees: &FeeSplit) -> MathResult<FeeRouting> {
     validate_reward_model(reward_model)?;

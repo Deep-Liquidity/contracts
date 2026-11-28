@@ -45590,6 +45590,580 @@
       ]
     }
   ],
+  "referral": [
+    {
+      "protocolFee": "0",
+      "shareBps": 0,
+      "ok": true,
+      "referral": "0",
+      "protocol": "0"
+    },
+    {
+      "protocolFee": "0",
+      "shareBps": 1,
+      "ok": true,
+      "referral": "0",
+      "protocol": "0"
+    },
+    {
+      "protocolFee": "0",
+      "shareBps": 2000,
+      "ok": true,
+      "referral": "0",
+      "protocol": "0"
+    },
+    {
+      "protocolFee": "0",
+      "shareBps": 3333,
+      "ok": true,
+      "referral": "0",
+      "protocol": "0"
+    },
+    {
+      "protocolFee": "0",
+      "shareBps": 4999,
+      "ok": true,
+      "referral": "0",
+      "protocol": "0"
+    },
+    {
+      "protocolFee": "0",
+      "shareBps": 5000,
+      "ok": true,
+      "referral": "0",
+      "protocol": "0"
+    },
+    {
+      "protocolFee": "0",
+      "shareBps": 5001,
+      "ok": false
+    },
+    {
+      "protocolFee": "0",
+      "shareBps": 10000,
+      "ok": false
+    },
+    {
+      "protocolFee": "1",
+      "shareBps": 0,
+      "ok": true,
+      "referral": "0",
+      "protocol": "1"
+    },
+    {
+      "protocolFee": "1",
+      "shareBps": 1,
+      "ok": true,
+      "referral": "0",
+      "protocol": "1"
+    },
+    {
+      "protocolFee": "1",
+      "shareBps": 2000,
+      "ok": true,
+      "referral": "0",
+      "protocol": "1"
+    },
+    {
+      "protocolFee": "1",
+      "shareBps": 3333,
+      "ok": true,
+      "referral": "0",
+      "protocol": "1"
+    },
+    {
+      "protocolFee": "1",
+      "shareBps": 4999,
+      "ok": true,
+      "referral": "0",
+      "protocol": "1"
+    },
+    {
+      "protocolFee": "1",
+      "shareBps": 5000,
+      "ok": true,
+      "referral": "0",
+      "protocol": "1"
+    },
+    {
+      "protocolFee": "1",
+      "shareBps": 5001,
+      "ok": false
+    },
+    {
+      "protocolFee": "1",
+      "shareBps": 10000,
+      "ok": false
+    },
+    {
+      "protocolFee": "4",
+      "shareBps": 0,
+      "ok": true,
+      "referral": "0",
+      "protocol": "4"
+    },
+    {
+      "protocolFee": "4",
+      "shareBps": 1,
+      "ok": true,
+      "referral": "0",
+      "protocol": "4"
+    },
+    {
+      "protocolFee": "4",
+      "shareBps": 2000,
+      "ok": true,
+      "referral": "0",
+      "protocol": "4"
+    },
+    {
+      "protocolFee": "4",
+      "shareBps": 3333,
+      "ok": true,
+      "referral": "1",
+      "protocol": "3"
+    },
+    {
+      "protocolFee": "4",
+      "shareBps": 4999,
+      "ok": true,
+      "referral": "1",
+      "protocol": "3"
+    },
+    {
+      "protocolFee": "4",
+      "shareBps": 5000,
+      "ok": true,
+      "referral": "2",
+      "protocol": "2"
+    },
+    {
+      "protocolFee": "4",
+      "shareBps": 5001,
+      "ok": false
+    },
+    {
+      "protocolFee": "4",
+      "shareBps": 10000,
+      "ok": false
+    },
+    {
+      "protocolFee": "5",
+      "shareBps": 0,
+      "ok": true,
+      "referral": "0",
+      "protocol": "5"
+    },
+    {
+      "protocolFee": "5",
+      "shareBps": 1,
+      "ok": true,
+      "referral": "0",
+      "protocol": "5"
+    },
+    {
+      "protocolFee": "5",
+      "shareBps": 2000,
+      "ok": true,
+      "referral": "1",
+      "protocol": "4"
+    },
+    {
+      "protocolFee": "5",
+      "shareBps": 3333,
+      "ok": true,
+      "referral": "1",
+      "protocol": "4"
+    },
+    {
+      "protocolFee": "5",
+      "shareBps": 4999,
+      "ok": true,
+      "referral": "2",
+      "protocol": "3"
+    },
+    {
+      "protocolFee": "5",
+      "shareBps": 5000,
+      "ok": true,
+      "referral": "2",
+      "protocol": "3"
+    },
+    {
+      "protocolFee": "5",
+      "shareBps": 5001,
+      "ok": false
+    },
+    {
+      "protocolFee": "5",
+      "shareBps": 10000,
+      "ok": false
+    },
+    {
+      "protocolFee": "9",
+      "shareBps": 0,
+      "ok": true,
+      "referral": "0",
+      "protocol": "9"
+    },
+    {
+      "protocolFee": "9",
+      "shareBps": 1,
+      "ok": true,
+      "referral": "0",
+      "protocol": "9"
+    },
+    {
+      "protocolFee": "9",
+      "shareBps": 2000,
+      "ok": true,
+      "referral": "1",
+      "protocol": "8"
+    },
+    {
+      "protocolFee": "9",
+      "shareBps": 3333,
+      "ok": true,
+      "referral": "2",
+      "protocol": "7"
+    },
+    {
+      "protocolFee": "9",
+      "shareBps": 4999,
+      "ok": true,
+      "referral": "4",
+      "protocol": "5"
+    },
+    {
+      "protocolFee": "9",
+      "shareBps": 5000,
+      "ok": true,
+      "referral": "4",
+      "protocol": "5"
+    },
+    {
+      "protocolFee": "9",
+      "shareBps": 5001,
+      "ok": false
+    },
+    {
+      "protocolFee": "9",
+      "shareBps": 10000,
+      "ok": false
+    },
+    {
+      "protocolFee": "10",
+      "shareBps": 0,
+      "ok": true,
+      "referral": "0",
+      "protocol": "10"
+    },
+    {
+      "protocolFee": "10",
+      "shareBps": 1,
+      "ok": true,
+      "referral": "0",
+      "protocol": "10"
+    },
+    {
+      "protocolFee": "10",
+      "shareBps": 2000,
+      "ok": true,
+      "referral": "2",
+      "protocol": "8"
+    },
+    {
+      "protocolFee": "10",
+      "shareBps": 3333,
+      "ok": true,
+      "referral": "3",
+      "protocol": "7"
+    },
+    {
+      "protocolFee": "10",
+      "shareBps": 4999,
+      "ok": true,
+      "referral": "4",
+      "protocol": "6"
+    },
+    {
+      "protocolFee": "10",
+      "shareBps": 5000,
+      "ok": true,
+      "referral": "5",
+      "protocol": "5"
+    },
+    {
+      "protocolFee": "10",
+      "shareBps": 5001,
+      "ok": false
+    },
+    {
+      "protocolFee": "10",
+      "shareBps": 10000,
+      "ok": false
+    },
+    {
+      "protocolFee": "12499",
+      "shareBps": 0,
+      "ok": true,
+      "referral": "0",
+      "protocol": "12499"
+    },
+    {
+      "protocolFee": "12499",
+      "shareBps": 1,
+      "ok": true,
+      "referral": "1",
+      "protocol": "12498"
+    },
+    {
+      "protocolFee": "12499",
+      "shareBps": 2000,
+      "ok": true,
+      "referral": "2499",
+      "protocol": "10000"
+    },
+    {
+      "protocolFee": "12499",
+      "shareBps": 3333,
+      "ok": true,
+      "referral": "4165",
+      "protocol": "8334"
+    },
+    {
+      "protocolFee": "12499",
+      "shareBps": 4999,
+      "ok": true,
+      "referral": "6248",
+      "protocol": "6251"
+    },
+    {
+      "protocolFee": "12499",
+      "shareBps": 5000,
+      "ok": true,
+      "referral": "6249",
+      "protocol": "6250"
+    },
+    {
+      "protocolFee": "12499",
+      "shareBps": 5001,
+      "ok": false
+    },
+    {
+      "protocolFee": "12499",
+      "shareBps": 10000,
+      "ok": false
+    },
+    {
+      "protocolFee": "1250000",
+      "shareBps": 0,
+      "ok": true,
+      "referral": "0",
+      "protocol": "1250000"
+    },
+    {
+      "protocolFee": "1250000",
+      "shareBps": 1,
+      "ok": true,
+      "referral": "125",
+      "protocol": "1249875"
+    },
+    {
+      "protocolFee": "1250000",
+      "shareBps": 2000,
+      "ok": true,
+      "referral": "250000",
+      "protocol": "1000000"
+    },
+    {
+      "protocolFee": "1250000",
+      "shareBps": 3333,
+      "ok": true,
+      "referral": "416625",
+      "protocol": "833375"
+    },
+    {
+      "protocolFee": "1250000",
+      "shareBps": 4999,
+      "ok": true,
+      "referral": "624875",
+      "protocol": "625125"
+    },
+    {
+      "protocolFee": "1250000",
+      "shareBps": 5000,
+      "ok": true,
+      "referral": "625000",
+      "protocol": "625000"
+    },
+    {
+      "protocolFee": "1250000",
+      "shareBps": 5001,
+      "ok": false
+    },
+    {
+      "protocolFee": "1250000",
+      "shareBps": 10000,
+      "ok": false
+    },
+    {
+      "protocolFee": "12500001",
+      "shareBps": 0,
+      "ok": true,
+      "referral": "0",
+      "protocol": "12500001"
+    },
+    {
+      "protocolFee": "12500001",
+      "shareBps": 1,
+      "ok": true,
+      "referral": "1250",
+      "protocol": "12498751"
+    },
+    {
+      "protocolFee": "12500001",
+      "shareBps": 2000,
+      "ok": true,
+      "referral": "2500000",
+      "protocol": "10000001"
+    },
+    {
+      "protocolFee": "12500001",
+      "shareBps": 3333,
+      "ok": true,
+      "referral": "4166250",
+      "protocol": "8333751"
+    },
+    {
+      "protocolFee": "12500001",
+      "shareBps": 4999,
+      "ok": true,
+      "referral": "6248750",
+      "protocol": "6251251"
+    },
+    {
+      "protocolFee": "12500001",
+      "shareBps": 5000,
+      "ok": true,
+      "referral": "6250000",
+      "protocol": "6250001"
+    },
+    {
+      "protocolFee": "12500001",
+      "shareBps": 5001,
+      "ok": false
+    },
+    {
+      "protocolFee": "12500001",
+      "shareBps": 10000,
+      "ok": false
+    },
+    {
+      "protocolFee": "999999999999",
+      "shareBps": 0,
+      "ok": true,
+      "referral": "0",
+      "protocol": "999999999999"
+    },
+    {
+      "protocolFee": "999999999999",
+      "shareBps": 1,
+      "ok": true,
+      "referral": "99999999",
+      "protocol": "999900000000"
+    },
+    {
+      "protocolFee": "999999999999",
+      "shareBps": 2000,
+      "ok": true,
+      "referral": "199999999999",
+      "protocol": "800000000000"
+    },
+    {
+      "protocolFee": "999999999999",
+      "shareBps": 3333,
+      "ok": true,
+      "referral": "333299999999",
+      "protocol": "666700000000"
+    },
+    {
+      "protocolFee": "999999999999",
+      "shareBps": 4999,
+      "ok": true,
+      "referral": "499899999999",
+      "protocol": "500100000000"
+    },
+    {
+      "protocolFee": "999999999999",
+      "shareBps": 5000,
+      "ok": true,
+      "referral": "499999999999",
+      "protocol": "500000000000"
+    },
+    {
+      "protocolFee": "999999999999",
+      "shareBps": 5001,
+      "ok": false
+    },
+    {
+      "protocolFee": "999999999999",
+      "shareBps": 10000,
+      "ok": false
+    },
+    {
+      "protocolFee": "18446744073709551615",
+      "shareBps": 0,
+      "ok": true,
+      "referral": "0",
+      "protocol": "18446744073709551615"
+    },
+    {
+      "protocolFee": "18446744073709551615",
+      "shareBps": 1,
+      "ok": true,
+      "referral": "1844674407370955",
+      "protocol": "18444899399302180660"
+    },
+    {
+      "protocolFee": "18446744073709551615",
+      "shareBps": 2000,
+      "ok": true,
+      "referral": "3689348814741910323",
+      "protocol": "14757395258967641292"
+    },
+    {
+      "protocolFee": "18446744073709551615",
+      "shareBps": 3333,
+      "ok": true,
+      "referral": "6148299799767393553",
+      "protocol": "12298444273942158062"
+    },
+    {
+      "protocolFee": "18446744073709551615",
+      "shareBps": 4999,
+      "ok": true,
+      "referral": "9221527362447404852",
+      "protocol": "9225216711262146763"
+    },
+    {
+      "protocolFee": "18446744073709551615",
+      "shareBps": 5000,
+      "ok": true,
+      "referral": "9223372036854775807",
+      "protocol": "9223372036854775808"
+    },
+    {
+      "protocolFee": "18446744073709551615",
+      "shareBps": 5001,
+      "ok": false
+    },
+    {
+      "protocolFee": "18446744073709551615",
+      "shareBps": 10000,
+      "ok": false
+    }
+  ],
   "feeSchedules": [
     {
       "buyProtocolFeeBps": 125,
@@ -46250,5 +46824,1216 @@
       "migrationFeeBps": "237",
       "ok": true
     }
-  ]
+  ],
+  "quote6": {
+    "curves": [
+      {
+        "name": "usd-27k-standard",
+        "initialVirtualQuote": "27000000000",
+        "fees": {
+          "buyProtocolFeeBps": "125",
+          "sellProtocolFeeBps": "125",
+          "rewardBps": "0",
+          "rewardModel": 0
+        },
+        "steps": [
+          {
+            "op": "buy",
+            "solIn": "1",
+            "expect": {
+              "ok": false,
+              "error": "ZeroAmount"
+            }
+          },
+          {
+            "op": "buy",
+            "solIn": "79",
+            "expect": {
+              "ok": true,
+              "solCharged": "79",
+              "tokensOut": "2888888",
+              "feeTotal": "1",
+              "feeProtocol": "1",
+              "feeCreator": "0",
+              "feeHolder": "0",
+              "state": {
+                "virtualSolReserves": "27000000078",
+                "virtualTokenReserves": "999999997111112",
+                "realSolReserves": "78",
+                "realTokenReserves": "799999997111112",
+                "complete": false
+              }
+            }
+          },
+          {
+            "op": "buy",
+            "solIn": "80",
+            "expect": {
+              "ok": true,
+              "solCharged": "80",
+              "tokensOut": "2925925",
+              "feeTotal": "1",
+              "feeProtocol": "1",
+              "feeCreator": "0",
+              "feeHolder": "0",
+              "state": {
+                "virtualSolReserves": "27000000157",
+                "virtualTokenReserves": "999999994185187",
+                "realSolReserves": "157",
+                "realTokenReserves": "799999994185187",
+                "complete": false
+              }
+            }
+          },
+          {
+            "op": "buy",
+            "solIn": "81",
+            "expect": {
+              "ok": true,
+              "solCharged": "81",
+              "tokensOut": "2925925",
+              "feeTotal": "2",
+              "feeProtocol": "2",
+              "feeCreator": "0",
+              "feeHolder": "0",
+              "state": {
+                "virtualSolReserves": "27000000236",
+                "virtualTokenReserves": "999999991259262",
+                "realSolReserves": "236",
+                "realTokenReserves": "799999991259262",
+                "complete": false
+              }
+            }
+          },
+          {
+            "op": "buy",
+            "solIn": "6000007",
+            "expect": {
+              "ok": true,
+              "solCharged": "6000007",
+              "tokensOut": "219396517435",
+              "feeTotal": "75001",
+              "feeProtocol": "75001",
+              "feeCreator": "0",
+              "feeHolder": "0",
+              "state": {
+                "virtualSolReserves": "27005925242",
+                "virtualTokenReserves": "999780594741827",
+                "realSolReserves": "5925242",
+                "realTokenReserves": "799780594741827",
+                "complete": false
+              }
+            }
+          },
+          {
+            "op": "sell",
+            "tokensIn": "1",
+            "expect": {
+              "ok": false,
+              "error": "ZeroAmount"
+            }
+          },
+          {
+            "op": "sell",
+            "tokensIn": "1000000000003",
+            "expect": {
+              "ok": false,
+              "error": "InsufficientReserves"
+            }
+          },
+          {
+            "op": "buy",
+            "solIn": "1800000001",
+            "expect": {
+              "ok": true,
+              "solCharged": "1800000001",
+              "tokensOut": "61740741145723",
+              "feeTotal": "22500001",
+              "feeProtocol": "22500001",
+              "feeCreator": "0",
+              "feeHolder": "0",
+              "state": {
+                "virtualSolReserves": "28783425242",
+                "virtualTokenReserves": "938039853596104",
+                "realSolReserves": "1783425242",
+                "realTokenReserves": "738039853596104",
+                "complete": false
+              }
+            }
+          },
+          {
+            "op": "sell",
+            "tokensIn": "12345678000000",
+            "expect": {
+              "ok": true,
+              "solOut": "369228067",
+              "feeTotal": "4673773",
+              "feeProtocol": "4673773",
+              "feeCreator": "0",
+              "feeHolder": "0",
+              "state": {
+                "virtualSolReserves": "28409523402",
+                "virtualTokenReserves": "950385531596104",
+                "realSolReserves": "1409523402",
+                "realTokenReserves": "750385531596104",
+                "complete": false
+              }
+            }
+          },
+          {
+            "op": "buy",
+            "solIn": "300000000000",
+            "expect": {
+              "ok": true,
+              "solCharged": "107939723143",
+              "tokensOut": "750385531596104",
+              "feeTotal": "1349246540",
+              "feeProtocol": "1349246540",
+              "feeCreator": "0",
+              "feeHolder": "0",
+              "state": {
+                "virtualSolReserves": "135000000005",
+                "virtualTokenReserves": "200000000000000",
+                "realSolReserves": "108000000005",
+                "realTokenReserves": "0",
+                "complete": true
+              },
+              "graduation": {
+                "raisedSol": "108000000005",
+                "migrationFee": "1080000001",
+                "lpSol": "106920000004",
+                "lpTokens": "158400000000059",
+                "burnTokens": "41599999999941"
+              }
+            }
+          },
+          {
+            "op": "buy",
+            "solIn": "600000000",
+            "expect": {
+              "ok": false,
+              "error": "CurveComplete"
+            }
+          }
+        ]
+      },
+      {
+        "name": "usd-27k-holder-100",
+        "initialVirtualQuote": "27000000000",
+        "fees": {
+          "buyProtocolFeeBps": "125",
+          "sellProtocolFeeBps": "125",
+          "rewardBps": "100",
+          "rewardModel": 2
+        },
+        "steps": [
+          {
+            "op": "buy",
+            "solIn": "1",
+            "expect": {
+              "ok": false,
+              "error": "ZeroAmount"
+            }
+          },
+          {
+            "op": "buy",
+            "solIn": "79",
+            "expect": {
+              "ok": true,
+              "solCharged": "79",
+              "tokensOut": "2851851",
+              "feeTotal": "2",
+              "feeProtocol": "2",
+              "feeCreator": "0",
+              "feeHolder": "0",
+              "state": {
+                "virtualSolReserves": "27000000077",
+                "virtualTokenReserves": "999999997148149",
+                "realSolReserves": "77",
+                "realTokenReserves": "799999997148149",
+                "complete": false
+              }
+            }
+          },
+          {
+            "op": "buy",
+            "solIn": "80",
+            "expect": {
+              "ok": true,
+              "solCharged": "80",
+              "tokensOut": "2888888",
+              "feeTotal": "2",
+              "feeProtocol": "2",
+              "feeCreator": "0",
+              "feeHolder": "0",
+              "state": {
+                "virtualSolReserves": "27000000155",
+                "virtualTokenReserves": "999999994259261",
+                "realSolReserves": "155",
+                "realTokenReserves": "799999994259261",
+                "complete": false
+              }
+            }
+          },
+          {
+            "op": "buy",
+            "solIn": "81",
+            "expect": {
+              "ok": true,
+              "solCharged": "81",
+              "tokensOut": "2925925",
+              "feeTotal": "2",
+              "feeProtocol": "2",
+              "feeCreator": "0",
+              "feeHolder": "0",
+              "state": {
+                "virtualSolReserves": "27000000234",
+                "virtualTokenReserves": "999999991333336",
+                "realSolReserves": "234",
+                "realTokenReserves": "799999991333336",
+                "complete": false
+              }
+            }
+          },
+          {
+            "op": "buy",
+            "solIn": "6000007",
+            "expect": {
+              "ok": true,
+              "solCharged": "6000007",
+              "tokensOut": "217175265337",
+              "feeTotal": "135001",
+              "feeProtocol": "75001",
+              "feeCreator": "0",
+              "feeHolder": "60000",
+              "state": {
+                "virtualSolReserves": "27005865240",
+                "virtualTokenReserves": "999782816067999",
+                "realSolReserves": "5865240",
+                "realTokenReserves": "799782816067999",
+                "complete": false
+              }
+            }
+          },
+          {
+            "op": "sell",
+            "tokensIn": "1",
+            "expect": {
+              "ok": false,
+              "error": "ZeroAmount"
+            }
+          },
+          {
+            "op": "sell",
+            "tokensIn": "1000000000003",
+            "expect": {
+              "ok": false,
+              "error": "InsufficientReserves"
+            }
+          },
+          {
+            "op": "buy",
+            "solIn": "1800000001",
+            "expect": {
+              "ok": true,
+              "solCharged": "1800000001",
+              "tokensOut": "61154024994804",
+              "feeTotal": "40500001",
+              "feeProtocol": "22500001",
+              "feeCreator": "0",
+              "feeHolder": "18000000",
+              "state": {
+                "virtualSolReserves": "28765365240",
+                "virtualTokenReserves": "938628791073195",
+                "realSolReserves": "1765365240",
+                "realTokenReserves": "738628791073195",
+                "complete": false
+              }
+            }
+          },
+          {
+            "op": "sell",
+            "tokensIn": "12345678000000",
+            "expect": {
+              "ok": true,
+              "solOut": "365033519",
+              "feeTotal": "8402307",
+              "feeProtocol": "4667949",
+              "feeCreator": "0",
+              "feeHolder": "3734358",
+              "state": {
+                "virtualSolReserves": "28391929414",
+                "virtualTokenReserves": "950974469073195",
+                "realSolReserves": "1391929414",
+                "realTokenReserves": "750974469073195",
+                "complete": false
+              }
+            }
+          },
+          {
+            "op": "buy",
+            "solIn": "300000000000",
+            "expect": {
+              "ok": true,
+              "solCharged": "109061964797",
+              "tokensOut": "750974469073195",
+              "feeTotal": "2453894208",
+              "feeProtocol": "1363274561",
+              "feeCreator": "0",
+              "feeHolder": "1090619647",
+              "state": {
+                "virtualSolReserves": "135000000003",
+                "virtualTokenReserves": "200000000000000",
+                "realSolReserves": "108000000003",
+                "realTokenReserves": "0",
+                "complete": true
+              },
+              "graduation": {
+                "raisedSol": "108000000003",
+                "migrationFee": "1080000001",
+                "lpSol": "106920000002",
+                "lpTokens": "158399999999442",
+                "burnTokens": "41600000000558"
+              }
+            }
+          },
+          {
+            "op": "buy",
+            "solIn": "600000000",
+            "expect": {
+              "ok": false,
+              "error": "CurveComplete"
+            }
+          }
+        ]
+      },
+      {
+        "name": "usd-27k-creator-500",
+        "initialVirtualQuote": "27000000000",
+        "fees": {
+          "buyProtocolFeeBps": "125",
+          "sellProtocolFeeBps": "125",
+          "rewardBps": "500",
+          "rewardModel": 1
+        },
+        "steps": [
+          {
+            "op": "buy",
+            "solIn": "1",
+            "expect": {
+              "ok": false,
+              "error": "ZeroAmount"
+            }
+          },
+          {
+            "op": "buy",
+            "solIn": "79",
+            "expect": {
+              "ok": true,
+              "solCharged": "79",
+              "tokensOut": "2740740",
+              "feeTotal": "5",
+              "feeProtocol": "2",
+              "feeCreator": "3",
+              "feeHolder": "0",
+              "state": {
+                "virtualSolReserves": "27000000074",
+                "virtualTokenReserves": "999999997259260",
+                "realSolReserves": "74",
+                "realTokenReserves": "799999997259260",
+                "complete": false
+              }
+            }
+          },
+          {
+            "op": "buy",
+            "solIn": "80",
+            "expect": {
+              "ok": true,
+              "solCharged": "80",
+              "tokensOut": "2777777",
+              "feeTotal": "5",
+              "feeProtocol": "1",
+              "feeCreator": "4",
+              "feeHolder": "0",
+              "state": {
+                "virtualSolReserves": "27000000149",
+                "virtualTokenReserves": "999999994481483",
+                "realSolReserves": "149",
+                "realTokenReserves": "799999994481483",
+                "complete": false
+              }
+            }
+          },
+          {
+            "op": "buy",
+            "solIn": "81",
+            "expect": {
+              "ok": true,
+              "solCharged": "81",
+              "tokensOut": "2777777",
+              "feeTotal": "6",
+              "feeProtocol": "2",
+              "feeCreator": "4",
+              "feeHolder": "0",
+              "state": {
+                "virtualSolReserves": "27000000224",
+                "virtualTokenReserves": "999999991703706",
+                "realSolReserves": "224",
+                "realTokenReserves": "799999991703706",
+                "complete": false
+              }
+            }
+          },
+          {
+            "op": "buy",
+            "solIn": "6000007",
+            "expect": {
+              "ok": true,
+              "solCharged": "6000007",
+              "tokensOut": "208290158269",
+              "feeTotal": "375001",
+              "feeProtocol": "75001",
+              "feeCreator": "300000",
+              "feeHolder": "0",
+              "state": {
+                "virtualSolReserves": "27005625230",
+                "virtualTokenReserves": "999791701545437",
+                "realSolReserves": "5625230",
+                "realTokenReserves": "799791701545437",
+                "complete": false
+              }
+            }
+          },
+          {
+            "op": "sell",
+            "tokensIn": "1",
+            "expect": {
+              "ok": false,
+              "error": "ZeroAmount"
+            }
+          },
+          {
+            "op": "sell",
+            "tokensIn": "1000000000003",
+            "expect": {
+              "ok": false,
+              "error": "InsufficientReserves"
+            }
+          },
+          {
+            "op": "buy",
+            "solIn": "1800000001",
+            "expect": {
+              "ok": true,
+              "solCharged": "1800000001",
+              "tokensOut": "58799746727969",
+              "feeTotal": "112500001",
+              "feeProtocol": "22500001",
+              "feeCreator": "90000000",
+              "feeHolder": "0",
+              "state": {
+                "virtualSolReserves": "28693125230",
+                "virtualTokenReserves": "940991954817468",
+                "realSolReserves": "1693125230",
+                "realTokenReserves": "740991954817468",
+                "complete": false
+              }
+            }
+          },
+          {
+            "op": "sell",
+            "tokensIn": "12345678000000",
+            "expect": {
+              "ok": true,
+              "solOut": "348351222",
+              "feeTotal": "23223415",
+              "feeProtocol": "4644684",
+              "feeCreator": "18578731",
+              "feeHolder": "0",
+              "state": {
+                "virtualSolReserves": "28321550593",
+                "virtualTokenReserves": "953337632817468",
+                "realSolReserves": "1321550593",
+                "realTokenReserves": "753337632817468",
+                "complete": false
+              }
+            }
+          },
+          {
+            "op": "buy",
+            "solIn": "300000000000",
+            "expect": {
+              "ok": true,
+              "solCharged": "113790346036",
+              "tokensOut": "753337632817468",
+              "feeTotal": "7111896628",
+              "feeProtocol": "1422379327",
+              "feeCreator": "5689517301",
+              "feeHolder": "0",
+              "state": {
+                "virtualSolReserves": "135000000001",
+                "virtualTokenReserves": "200000000000000",
+                "realSolReserves": "108000000001",
+                "realTokenReserves": "0",
+                "complete": true
+              },
+              "graduation": {
+                "raisedSol": "108000000001",
+                "migrationFee": "1080000001",
+                "lpSol": "106920000000",
+                "lpTokens": "158399999998826",
+                "burnTokens": "41600000001174"
+              }
+            }
+          },
+          {
+            "op": "buy",
+            "solIn": "600000000",
+            "expect": {
+              "ok": false,
+              "error": "CurveComplete"
+            }
+          }
+        ]
+      },
+      {
+        "name": "deep-4.5b-standard",
+        "initialVirtualQuote": "4500000000000000",
+        "fees": {
+          "buyProtocolFeeBps": "125",
+          "sellProtocolFeeBps": "125",
+          "rewardBps": "0",
+          "rewardModel": 0
+        },
+        "steps": [
+          {
+            "op": "buy",
+            "solIn": "1",
+            "expect": {
+              "ok": false,
+              "error": "ZeroAmount"
+            }
+          },
+          {
+            "op": "buy",
+            "solIn": "79",
+            "expect": {
+              "ok": true,
+              "solCharged": "79",
+              "tokensOut": "17",
+              "feeTotal": "1",
+              "feeProtocol": "1",
+              "feeCreator": "0",
+              "feeHolder": "0",
+              "state": {
+                "virtualSolReserves": "4500000000000078",
+                "virtualTokenReserves": "999999999999983",
+                "realSolReserves": "78",
+                "realTokenReserves": "799999999999983",
+                "complete": false
+              }
+            }
+          },
+          {
+            "op": "buy",
+            "solIn": "80",
+            "expect": {
+              "ok": true,
+              "solCharged": "80",
+              "tokensOut": "17",
+              "feeTotal": "1",
+              "feeProtocol": "1",
+              "feeCreator": "0",
+              "feeHolder": "0",
+              "state": {
+                "virtualSolReserves": "4500000000000157",
+                "virtualTokenReserves": "999999999999966",
+                "realSolReserves": "157",
+                "realTokenReserves": "799999999999966",
+                "complete": false
+              }
+            }
+          },
+          {
+            "op": "buy",
+            "solIn": "81",
+            "expect": {
+              "ok": true,
+              "solCharged": "81",
+              "tokensOut": "17",
+              "feeTotal": "2",
+              "feeProtocol": "2",
+              "feeCreator": "0",
+              "feeHolder": "0",
+              "state": {
+                "virtualSolReserves": "4500000000000236",
+                "virtualTokenReserves": "999999999999949",
+                "realSolReserves": "236",
+                "realTokenReserves": "799999999999949",
+                "complete": false
+              }
+            }
+          },
+          {
+            "op": "buy",
+            "solIn": "1000000000007",
+            "expect": {
+              "ok": true,
+              "solCharged": "1000000000007",
+              "tokensOut": "219396299146",
+              "feeTotal": "12500000001",
+              "feeProtocol": "12500000001",
+              "feeCreator": "0",
+              "feeHolder": "0",
+              "state": {
+                "virtualSolReserves": "4500987500000242",
+                "virtualTokenReserves": "999780603700803",
+                "realSolReserves": "987500000242",
+                "realTokenReserves": "799780603700803",
+                "complete": false
+              }
+            }
+          },
+          {
+            "op": "sell",
+            "tokensIn": "1",
+            "expect": {
+              "ok": true,
+              "solOut": "3",
+              "feeTotal": "1",
+              "feeProtocol": "1",
+              "feeCreator": "0",
+              "feeHolder": "0",
+              "state": {
+                "virtualSolReserves": "4500987500000238",
+                "virtualTokenReserves": "999780603700804",
+                "realSolReserves": "987500000238",
+                "realTokenReserves": "799780603700804",
+                "complete": false
+              }
+            }
+          },
+          {
+            "op": "sell",
+            "tokensIn": "1000000000003",
+            "expect": {
+              "ok": false,
+              "error": "InsufficientReserves"
+            }
+          },
+          {
+            "op": "buy",
+            "solIn": "300000000000001",
+            "expect": {
+              "ok": true,
+              "solCharged": "300000000000001",
+              "tokensOut": "61740742218067",
+              "feeTotal": "3750000000001",
+              "feeProtocol": "3750000000001",
+              "feeCreator": "0",
+              "feeHolder": "0",
+              "state": {
+                "virtualSolReserves": "4797237500000238",
+                "virtualTokenReserves": "938039861482737",
+                "realSolReserves": "297237500000238",
+                "realTokenReserves": "738039861482737",
+                "complete": false
+              }
+            }
+          },
+          {
+            "op": "sell",
+            "tokensIn": "12345678000000",
+            "expect": {
+              "ok": true,
+              "solOut": "61538010277442",
+              "feeTotal": "778962155411",
+              "feeProtocol": "778962155411",
+              "feeCreator": "0",
+              "feeHolder": "0",
+              "state": {
+                "virtualSolReserves": "4734920527567385",
+                "virtualTokenReserves": "950385539482737",
+                "realSolReserves": "234920527567385",
+                "realTokenReserves": "750385539482737",
+                "complete": false
+              }
+            }
+          },
+          {
+            "op": "buy",
+            "solIn": "50000000000000000",
+            "expect": {
+              "ok": true,
+              "solCharged": "17989953896134370",
+              "tokensOut": "750385539482737",
+              "feeTotal": "224874423701680",
+              "feeProtocol": "224874423701680",
+              "feeCreator": "0",
+              "feeHolder": "0",
+              "state": {
+                "virtualSolReserves": "22500000000000075",
+                "virtualTokenReserves": "200000000000000",
+                "realSolReserves": "18000000000000075",
+                "realTokenReserves": "0",
+                "complete": true
+              },
+              "graduation": {
+                "raisedSol": "18000000000000075",
+                "migrationFee": "180000000000001",
+                "lpSol": "17820000000000074",
+                "lpTokens": "158400000000000",
+                "burnTokens": "41600000000000"
+              }
+            }
+          },
+          {
+            "op": "buy",
+            "solIn": "100000000000000",
+            "expect": {
+              "ok": false,
+              "error": "CurveComplete"
+            }
+          }
+        ]
+      },
+      {
+        "name": "deep-4.5b-holder-100",
+        "initialVirtualQuote": "4500000000000000",
+        "fees": {
+          "buyProtocolFeeBps": "125",
+          "sellProtocolFeeBps": "125",
+          "rewardBps": "100",
+          "rewardModel": 2
+        },
+        "steps": [
+          {
+            "op": "buy",
+            "solIn": "1",
+            "expect": {
+              "ok": false,
+              "error": "ZeroAmount"
+            }
+          },
+          {
+            "op": "buy",
+            "solIn": "79",
+            "expect": {
+              "ok": true,
+              "solCharged": "79",
+              "tokensOut": "17",
+              "feeTotal": "2",
+              "feeProtocol": "2",
+              "feeCreator": "0",
+              "feeHolder": "0",
+              "state": {
+                "virtualSolReserves": "4500000000000077",
+                "virtualTokenReserves": "999999999999983",
+                "realSolReserves": "77",
+                "realTokenReserves": "799999999999983",
+                "complete": false
+              }
+            }
+          },
+          {
+            "op": "buy",
+            "solIn": "80",
+            "expect": {
+              "ok": true,
+              "solCharged": "80",
+              "tokensOut": "17",
+              "feeTotal": "2",
+              "feeProtocol": "2",
+              "feeCreator": "0",
+              "feeHolder": "0",
+              "state": {
+                "virtualSolReserves": "4500000000000155",
+                "virtualTokenReserves": "999999999999966",
+                "realSolReserves": "155",
+                "realTokenReserves": "799999999999966",
+                "complete": false
+              }
+            }
+          },
+          {
+            "op": "buy",
+            "solIn": "81",
+            "expect": {
+              "ok": true,
+              "solCharged": "81",
+              "tokensOut": "17",
+              "feeTotal": "2",
+              "feeProtocol": "2",
+              "feeCreator": "0",
+              "feeHolder": "0",
+              "state": {
+                "virtualSolReserves": "4500000000000234",
+                "virtualTokenReserves": "999999999999949",
+                "realSolReserves": "234",
+                "realTokenReserves": "799999999999949",
+                "complete": false
+              }
+            }
+          },
+          {
+            "op": "buy",
+            "solIn": "1000000000007",
+            "expect": {
+              "ok": true,
+              "solCharged": "1000000000007",
+              "tokensOut": "217175046977",
+              "feeTotal": "22500000001",
+              "feeProtocol": "12500000001",
+              "feeCreator": "0",
+              "feeHolder": "10000000000",
+              "state": {
+                "virtualSolReserves": "4500977500000240",
+                "virtualTokenReserves": "999782824952972",
+                "realSolReserves": "977500000240",
+                "realTokenReserves": "799782824952972",
+                "complete": false
+              }
+            }
+          },
+          {
+            "op": "sell",
+            "tokensIn": "1",
+            "expect": {
+              "ok": true,
+              "solOut": "3",
+              "feeTotal": "1",
+              "feeProtocol": "1",
+              "feeCreator": "0",
+              "feeHolder": "0",
+              "state": {
+                "virtualSolReserves": "4500977500000236",
+                "virtualTokenReserves": "999782824952973",
+                "realSolReserves": "977500000236",
+                "realTokenReserves": "799782824952973",
+                "complete": false
+              }
+            }
+          },
+          {
+            "op": "sell",
+            "tokensIn": "1000000000003",
+            "expect": {
+              "ok": false,
+              "error": "InsufficientReserves"
+            }
+          },
+          {
+            "op": "buy",
+            "solIn": "300000000000001",
+            "expect": {
+              "ok": true,
+              "solCharged": "300000000000001",
+              "tokensOut": "61154026048502",
+              "feeTotal": "6750000000001",
+              "feeProtocol": "3750000000001",
+              "feeCreator": "0",
+              "feeHolder": "3000000000000",
+              "state": {
+                "virtualSolReserves": "4794227500000236",
+                "virtualTokenReserves": "938628798904471",
+                "realSolReserves": "294227500000236",
+                "realTokenReserves": "738628798904471",
+                "complete": false
+              }
+            }
+          },
+          {
+            "op": "sell",
+            "tokensIn": "12345678000000",
+            "expect": {
+              "ok": true,
+              "solOut": "60838919052976",
+              "feeTotal": "1400384326028",
+              "feeProtocol": "777991292238",
+              "feeCreator": "0",
+              "feeHolder": "622393033790",
+              "state": {
+                "virtualSolReserves": "4731988196621232",
+                "virtualTokenReserves": "950974476904471",
+                "realSolReserves": "231988196621232",
+                "realTokenReserves": "750974476904471",
+                "complete": false
+              }
+            }
+          },
+          {
+            "op": "buy",
+            "solIn": "50000000000000000",
+            "expect": {
+              "ok": true,
+              "solCharged": "18176994172254531",
+              "tokensOut": "750974476904471",
+              "feeTotal": "408982368875727",
+              "feeProtocol": "227212427153182",
+              "feeCreator": "0",
+              "feeHolder": "181769941722545",
+              "state": {
+                "virtualSolReserves": "22500000000000036",
+                "virtualTokenReserves": "200000000000000",
+                "realSolReserves": "18000000000000036",
+                "realTokenReserves": "0",
+                "complete": true
+              },
+              "graduation": {
+                "raisedSol": "18000000000000036",
+                "migrationFee": "180000000000001",
+                "lpSol": "17820000000000035",
+                "lpTokens": "158400000000000",
+                "burnTokens": "41600000000000"
+              }
+            }
+          },
+          {
+            "op": "buy",
+            "solIn": "100000000000000",
+            "expect": {
+              "ok": false,
+              "error": "CurveComplete"
+            }
+          }
+        ]
+      },
+      {
+        "name": "deep-4.5b-creator-500",
+        "initialVirtualQuote": "4500000000000000",
+        "fees": {
+          "buyProtocolFeeBps": "125",
+          "sellProtocolFeeBps": "125",
+          "rewardBps": "500",
+          "rewardModel": 1
+        },
+        "steps": [
+          {
+            "op": "buy",
+            "solIn": "1",
+            "expect": {
+              "ok": false,
+              "error": "ZeroAmount"
+            }
+          },
+          {
+            "op": "buy",
+            "solIn": "79",
+            "expect": {
+              "ok": true,
+              "solCharged": "79",
+              "tokensOut": "16",
+              "feeTotal": "5",
+              "feeProtocol": "2",
+              "feeCreator": "3",
+              "feeHolder": "0",
+              "state": {
+                "virtualSolReserves": "4500000000000074",
+                "virtualTokenReserves": "999999999999984",
+                "realSolReserves": "74",
+                "realTokenReserves": "799999999999984",
+                "complete": false
+              }
+            }
+          },
+          {
+            "op": "buy",
+            "solIn": "80",
+            "expect": {
+              "ok": true,
+              "solCharged": "80",
+              "tokensOut": "16",
+              "feeTotal": "5",
+              "feeProtocol": "1",
+              "feeCreator": "4",
+              "feeHolder": "0",
+              "state": {
+                "virtualSolReserves": "4500000000000149",
+                "virtualTokenReserves": "999999999999968",
+                "realSolReserves": "149",
+                "realTokenReserves": "799999999999968",
+                "complete": false
+              }
+            }
+          },
+          {
+            "op": "buy",
+            "solIn": "81",
+            "expect": {
+              "ok": true,
+              "solCharged": "81",
+              "tokensOut": "16",
+              "feeTotal": "6",
+              "feeProtocol": "2",
+              "feeCreator": "4",
+              "feeHolder": "0",
+              "state": {
+                "virtualSolReserves": "4500000000000224",
+                "virtualTokenReserves": "999999999999952",
+                "realSolReserves": "224",
+                "realTokenReserves": "799999999999952",
+                "complete": false
+              }
+            }
+          },
+          {
+            "op": "buy",
+            "solIn": "1000000000007",
+            "expect": {
+              "ok": true,
+              "solCharged": "1000000000007",
+              "tokensOut": "208289939597",
+              "feeTotal": "62500000001",
+              "feeProtocol": "12500000001",
+              "feeCreator": "50000000000",
+              "feeHolder": "0",
+              "state": {
+                "virtualSolReserves": "4500937500000230",
+                "virtualTokenReserves": "999791710060355",
+                "realSolReserves": "937500000230",
+                "realTokenReserves": "799791710060355",
+                "complete": false
+              }
+            }
+          },
+          {
+            "op": "sell",
+            "tokensIn": "1",
+            "expect": {
+              "ok": true,
+              "solOut": "3",
+              "feeTotal": "1",
+              "feeProtocol": "1",
+              "feeCreator": "0",
+              "feeHolder": "0",
+              "state": {
+                "virtualSolReserves": "4500937500000226",
+                "virtualTokenReserves": "999791710060356",
+                "realSolReserves": "937500000226",
+                "realTokenReserves": "799791710060356",
+                "complete": false
+              }
+            }
+          },
+          {
+            "op": "sell",
+            "tokensIn": "1000000000003",
+            "expect": {
+              "ok": false,
+              "error": "InsufficientReserves"
+            }
+          },
+          {
+            "op": "buy",
+            "solIn": "300000000000001",
+            "expect": {
+              "ok": true,
+              "solCharged": "300000000000001",
+              "tokensOut": "58799747700076",
+              "feeTotal": "18750000000001",
+              "feeProtocol": "3750000000001",
+              "feeCreator": "15000000000000",
+              "feeHolder": "0",
+              "state": {
+                "virtualSolReserves": "4782187500000226",
+                "virtualTokenReserves": "940991962360280",
+                "realSolReserves": "282187500000226",
+                "realTokenReserves": "740991962360280",
+                "complete": false
+              }
+            }
+          },
+          {
+            "op": "sell",
+            "tokensIn": "12345678000000",
+            "expect": {
+              "ok": true,
+              "solOut": "58058536114807",
+              "feeTotal": "3870569074321",
+              "feeProtocol": "774113814865",
+              "feeCreator": "3096455259456",
+              "feeHolder": "0",
+              "state": {
+                "virtualSolReserves": "4720258394811098",
+                "virtualTokenReserves": "953337640360280",
+                "realSolReserves": "220258394811098",
+                "realTokenReserves": "753337640360280",
+                "complete": false
+              }
+            }
+          },
+          {
+            "op": "buy",
+            "solIn": "50000000000000000",
+            "expect": {
+              "ok": true,
+              "solCharged": "18965057712201577",
+              "tokensOut": "753337640360280",
+              "feeTotal": "1185316107012599",
+              "feeProtocol": "237063221402521",
+              "feeCreator": "948252885610078",
+              "feeHolder": "0",
+              "state": {
+                "virtualSolReserves": "22500000000000076",
+                "virtualTokenReserves": "200000000000000",
+                "realSolReserves": "18000000000000076",
+                "realTokenReserves": "0",
+                "complete": true
+              },
+              "graduation": {
+                "raisedSol": "18000000000000076",
+                "migrationFee": "180000000000001",
+                "lpSol": "17820000000000075",
+                "lpTokens": "158400000000000",
+                "burnTokens": "41600000000000"
+              }
+            }
+          },
+          {
+            "op": "buy",
+            "solIn": "100000000000000",
+            "expect": {
+              "ok": false,
+              "error": "CurveComplete"
+            }
+          }
+        ]
+      }
+    ],
+    "graduationParams": [
+      {
+        "initialVirtualQuote": "1",
+        "ok": true
+      },
+      {
+        "initialVirtualQuote": "45",
+        "ok": true
+      },
+      {
+        "initialVirtualQuote": "1000",
+        "ok": true
+      },
+      {
+        "initialVirtualQuote": "999999",
+        "ok": true
+      },
+      {
+        "initialVirtualQuote": "1000000",
+        "ok": true
+      },
+      {
+        "initialVirtualQuote": "27000000000",
+        "ok": true
+      },
+      {
+        "initialVirtualQuote": "4500000000000000",
+        "ok": true
+      },
+      {
+        "initialVirtualQuote": "18000000000000000000",
+        "ok": false
+      }
+    ]
+  }
 }
