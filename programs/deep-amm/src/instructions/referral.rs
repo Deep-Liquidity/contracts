@@ -346,11 +346,11 @@ pub fn resolve_swap_referral<'a, 'info>(
 }
 
 /// Moves the referrer's part from the pool's quote vault to its referral token account and
-/// books it. Call after the swap's own transfers.
+/// books it. Call after the swap's own transfers. Returns the swap's `ReferralFee`, which the
+/// caller emits with the swap's other events once every fallible step is done (review DTA-07).
 #[allow(clippy::too_many_arguments)]
 pub fn pay_swap_referral<'info>(
     r: &SwapReferral<'_, 'info>,
-    event_authority: &AccountInfo<'info>,
     authority: AccountInfo<'info>,
     quote_vault: AccountInfo<'info>,
     quote_mint: AccountInfo<'info>,
@@ -361,7 +361,7 @@ pub fn pay_swap_referral<'info>(
     trader: Pubkey,
     is_buy: bool,
     protocol_fee: u64,
-) -> Result<()> {
+) -> Result<ReferralFee> {
     let quote_mint_key = quote_mint.key();
     transfer_from_pool_vault_to_user(
         authority,
@@ -382,7 +382,7 @@ pub fn pay_swap_referral<'info>(
             .ok_or(ErrorCode::MathOverflow)?;
         d[o..o + 8].copy_from_slice(&earned.to_le_bytes());
     }
-    let event = ReferralFee {
+    Ok(ReferralFee {
         pool_id,
         referrer: r.referrer,
         trader,
@@ -390,8 +390,5 @@ pub fn pay_swap_referral<'info>(
         is_buy,
         protocol_fee,
         amount: r.amount,
-    };
-    emit!(event);
-    crate::emit_event_cpi(&event, event_authority)?;
-    Ok(())
+    })
 }

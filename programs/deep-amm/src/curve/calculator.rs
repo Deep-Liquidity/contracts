@@ -106,7 +106,8 @@ impl CurveCalculator {
         let trade_fee: u128;
 
         let input_amount_less_fees = if is_creator_fee_on_input {
-            let total_fee = Fees::trading_fee(input_amount, trade_fee_rate + creator_fee_rate)?;
+            let total_fee =
+                Fees::trading_fee(input_amount, trade_fee_rate.checked_add(creator_fee_rate)?)?;
             creator_fee = Fees::split_creator_fee(total_fee, trade_fee_rate, creator_fee_rate)?;
             trade_fee = total_fee - creator_fee;
             input_amount.checked_sub(total_fee)?
@@ -163,6 +164,13 @@ impl CurveCalculator {
             creator_fee = out_amount_with_creator_fee - output_amount;
             out_amount_with_creator_fee
         };
+        // DEEP (review DTA-03): the curve below panics when asked for the whole output
+        // reserve or more, and the creator fee grossed up above can push an output that the
+        // handler's own pre-check let through to that point. `None` instead of the panic (the
+        // handlers check this first and fail with `InsufficientVault`).
+        if actual_output_amount >= output_vault_amount {
+            return None;
+        }
 
         let input_amount_swapped = ConstantProductCurve::swap_base_output_without_fees(
             actual_output_amount,
@@ -173,16 +181,15 @@ impl CurveCalculator {
         let input_amount = if is_creator_fee_on_input {
             let input_amount_with_fee = Fees::calculate_pre_fee_amount(
                 input_amount_swapped,
-                trade_fee_rate + creator_fee_rate,
-            )
-            .unwrap();
+                trade_fee_rate.checked_add(creator_fee_rate)?,
+            )?;
             let total_fee = input_amount_with_fee - input_amount_swapped;
             creator_fee = Fees::split_creator_fee(total_fee, trade_fee_rate, creator_fee_rate)?;
             trade_fee = total_fee - creator_fee;
             input_amount_with_fee
         } else {
             let input_amount_with_fee =
-                Fees::calculate_pre_fee_amount(input_amount_swapped, trade_fee_rate).unwrap();
+                Fees::calculate_pre_fee_amount(input_amount_swapped, trade_fee_rate)?;
             trade_fee = input_amount_with_fee - input_amount_swapped;
             input_amount_with_fee
         };
@@ -387,5 +394,89 @@ pub mod test {
                         -> (u64, u64) {
            (total, intermediate)
        }
+    }
+}
+
+/// DEEP: review DTA-01/02/03 on the legacy calculator.
+#[cfg(test)]
+mod review_legacy_tests {
+    use super::*;
+
+    /// DTA-02: a legacy pool with trade and creator rates both 0 swaps both ways, exact input
+    /// and exact output, with every fee 0 (it failed with `None` -> `ZeroTradingTokens`).
+    #[test]
+    fn zero_fee_legacy_pool_swaps_both_ways() {
+        assert_eq!(Fees::split_creator_fee(0, 0, 0), Some(0));
+        // a nonzero total cannot come from rates of 0: still refused
+        assert_eq!(Fees::split_creator_fee(1, 0, 0), None);
+        for on_input in [true, false] {
+            let r = CurveCalculator::swap_base_input(1_000, 1_000_000, 1_000_000, 0, 0, 0, 0, on_input)
+                .expect("exact input on a zero-fee pool");
+            assert_eq!(r.output_amount, 999);
+            assert_eq!((r.trade_fee, r.creator_fee, r.protocol_fee, r.fund_fee), (0, 0, 0, 0));
+            let r = CurveCalculator::swap_base_output(999, 1_000_000, 1_000_000, 0, 0, 0, 0, on_input)
+                .expect("exact output on a zero-fee pool");
+            assert_eq!(r.output_amount, 999);
+            assert_eq!(r.input_amount, 1_000);
+            assert_eq!((r.trade_fee, r.creator_fee, r.protocol_fee, r.fund_fee), (0, 0, 0, 0));
+        }
+    }
+
+    /// DTA-01: rates whose sum overflows u64 are `None`, never an overflow panic.
+    #[test]
+    fn overflowing_rate_sum_is_none() {
+        assert_eq!(Fees::split_creator_fee(10, u64::MAX, 1), None);
+        assert_eq!(
+            CurveCalculator::swap_base_input(1_000, 1_000_000, 1_000_000, u64::MAX, 1, 0, 0, true),
+            None
+        );
+        assert_eq!(
+            CurveCalculator::swap_base_output(10, 1_000_000, 1_000_000, u64::MAX, 1, 0, 0, true),
+            None
+        );
+    }
+
+    /// DTA-03 (a): an exact output whose creator-fee gross-up reaches or passes the output
+    /// reserve is `None` (it panicked in the constant-product curve).
+    #[test]
+    fn exact_output_gross_up_at_the_reserve_is_none_not_a_panic() {
+        let reserve = 1_000_000u128;
+        // 5% creator fee on the output: 960_000 grosses up past the reserve
+        assert_eq!(
+            CurveCalculator::swap_base_output(960_000, reserve, reserve, 2_500, 50_000, 0, 0, false),
+            None
+        );
+        // exactly the reserve after the gross-up: 950_000 / 0.95 = 1_000_000
+        assert_eq!(Fees::calculate_pre_fee_amount(950_000, 50_000), Some(1_000_000));
+        assert_eq!(
+            CurveCalculator::swap_base_output(950_000, reserve, reserve, 2_500, 50_000, 0, 0, false),
+            None
+        );
+        // the whole reserve, and more, with no creator fee
+        for out in [reserve, reserve + 1] {
+            assert_eq!(
+                CurveCalculator::swap_base_output(out, reserve, reserve, 2_500, 0, 0, 0, true),
+                None
+            );
+        }
+        // one unit below still works
+        assert!(
+            CurveCalculator::swap_base_output(949_999, reserve, reserve, 2_500, 50_000, 0, 0, false)
+                .is_some()
+        );
+    }
+
+    /// DTA-03: a pre-fee amount that overflows is `None` (it was an `unwrap`).
+    #[test]
+    fn exact_output_input_overflow_is_none_not_a_panic() {
+        // the curve's input is u128::MAX / 2 here, and grossing that up by the fee overflows
+        assert_eq!(
+            CurveCalculator::swap_base_output(1, u128::MAX / 2, 2, 2_500, 0, 0, 0, true),
+            None
+        );
+        assert_eq!(
+            CurveCalculator::swap_base_output(1, u128::MAX / 2, 2, 2_500, 0, 0, 0, false),
+            None
+        );
     }
 }

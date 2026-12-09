@@ -27,15 +27,15 @@ pub fn update_amm_config(ctx: Context<UpdateAmmConfig>, param: u8, value: u64) -
     }
     let match_param = Some(param);
     match match_param {
-        Some(0) => update_trade_fee_rate(amm_config, value),
-        Some(1) => update_protocol_fee_rate(amm_config, value),
+        Some(0) => update_trade_fee_rate(amm_config, value)?,
+        Some(1) => update_protocol_fee_rate(amm_config, value)?,
         // DEEP: the fund fee is locked; only the compiled-in rate (V1: 0) and owner can be set.
         Some(2) => {
             require!(
                 value == crate::deep_keys::BUILDER_FUND_FEE_RATE,
                 ErrorCode::BuilderFeeLocked
             );
-            update_fund_fee_rate(amm_config, value)
+            update_fund_fee_rate(amm_config, value)?
         }
         // DEEP V1: protocol_owner is locked to the fee vault. Only the compiled-in key can be
         // set (idempotent, so an existing AmmConfig can be moved to it once).
@@ -72,8 +72,8 @@ pub fn update_amm_config(ctx: Context<UpdateAmmConfig>, param: u8, value: u64) -
             amm_config.create_pool_fee = value
         }
         Some(6) => amm_config.disable_create_pool = if value == 0 { false } else { true },
-        Some(7) => update_creator_fee_rate(amm_config, value),
-        Some(8) => update_creator_fee_share_rate(amm_config, value),
+        Some(7) => update_creator_fee_rate(amm_config, value)?,
+        Some(8) => update_creator_fee_share_rate(amm_config, value)?,
         Some(10) => amm_config.buy_lp_fee_rate = value,
         Some(11) => amm_config.buy_protocol_fee_rate = value,
         Some(12) => amm_config.sell_lp_fee_rate = value,
@@ -89,44 +89,74 @@ pub fn update_amm_config(ctx: Context<UpdateAmmConfig>, param: u8, value: u64) -
         amm_config.validate_v1_rates()?;
         amm_config.sync_legacy_mirror();
     }
-    // DEEP V1: the 10% hard cap per side, whatever was changed.
-    require!(
-        amm_config.trade_fee_rate + amm_config.creator_fee_rate
-            <= crate::deep_keys::MAX_TOTAL_FEE_RATE,
-        ErrorCode::FeeRateAboveCap
-    );
+    // DEEP V1: the 10% hard cap per side, whatever was changed (review DTA-01: checked, an
+    // overflowing sum is above the cap).
+    check_total_fee_cap(amm_config.trade_fee_rate, amm_config.creator_fee_rate)?;
 
     Ok(())
 }
 
-fn update_protocol_fee_rate(amm_config: &mut Account<AmmConfig>, protocol_fee_rate: u64) {
-    assert!(protocol_fee_rate <= FEE_RATE_DENOMINATOR_VALUE);
-    assert!(protocol_fee_rate + amm_config.fund_fee_rate <= FEE_RATE_DENOMINATOR_VALUE);
+/// DEEP (review DTA-01): `trade + creator <= MAX_TOTAL_FEE_RATE`, with the sum checked so no
+/// pair of values can wrap (or, with overflow checks, panic) past the cap.
+pub fn check_total_fee_cap(trade_fee_rate: u64, creator_fee_rate: u64) -> Result<()> {
+    let total = trade_fee_rate
+        .checked_add(creator_fee_rate)
+        .ok_or(ErrorCode::FeeRateAboveCap)?;
+    require!(
+        total <= crate::deep_keys::MAX_TOTAL_FEE_RATE,
+        ErrorCode::FeeRateAboveCap
+    );
+    Ok(())
+}
+
+/// DEEP (review DTA-01): `a + b <= FEE_RATE_DENOMINATOR_VALUE` (or `<` when `strict`), checked.
+fn rates_within_denominator(a: u64, b: u64, strict: bool) -> Result<()> {
+    let sum = a.checked_add(b).ok_or(ErrorCode::InvalidInput)?;
+    let ok = if strict {
+        sum < FEE_RATE_DENOMINATOR_VALUE
+    } else {
+        sum <= FEE_RATE_DENOMINATOR_VALUE
+    };
+    require!(ok, ErrorCode::InvalidInput);
+    Ok(())
+}
+
+// DEEP (review DTA-01): the per-field checks below were `assert!`s on unchecked `u64` sums;
+// they are checked sums returning `InvalidInput` now. The bounds themselves are upstream's.
+
+fn update_protocol_fee_rate(amm_config: &mut Account<AmmConfig>, protocol_fee_rate: u64) -> Result<()> {
+    require!(protocol_fee_rate <= FEE_RATE_DENOMINATOR_VALUE, ErrorCode::InvalidInput);
+    rates_within_denominator(protocol_fee_rate, amm_config.fund_fee_rate, false)?;
     amm_config.protocol_fee_rate = protocol_fee_rate;
+    Ok(())
 }
 
-fn update_trade_fee_rate(amm_config: &mut Account<AmmConfig>, trade_fee_rate: u64) {
-    assert!(trade_fee_rate + amm_config.creator_fee_rate < FEE_RATE_DENOMINATOR_VALUE);
+fn update_trade_fee_rate(amm_config: &mut Account<AmmConfig>, trade_fee_rate: u64) -> Result<()> {
+    rates_within_denominator(trade_fee_rate, amm_config.creator_fee_rate, true)?;
     amm_config.trade_fee_rate = trade_fee_rate;
+    Ok(())
 }
 
-fn update_fund_fee_rate(amm_config: &mut Account<AmmConfig>, fund_fee_rate: u64) {
-    assert!(fund_fee_rate <= FEE_RATE_DENOMINATOR_VALUE);
-    assert!(fund_fee_rate + amm_config.protocol_fee_rate <= FEE_RATE_DENOMINATOR_VALUE);
+fn update_fund_fee_rate(amm_config: &mut Account<AmmConfig>, fund_fee_rate: u64) -> Result<()> {
+    require!(fund_fee_rate <= FEE_RATE_DENOMINATOR_VALUE, ErrorCode::InvalidInput);
+    rates_within_denominator(fund_fee_rate, amm_config.protocol_fee_rate, false)?;
     amm_config.fund_fee_rate = fund_fee_rate;
+    Ok(())
 }
 
-fn update_creator_fee_rate(amm_config: &mut Account<AmmConfig>, creator_fee_rate: u64) {
-    assert!(creator_fee_rate + amm_config.trade_fee_rate < FEE_RATE_DENOMINATOR_VALUE);
+fn update_creator_fee_rate(amm_config: &mut Account<AmmConfig>, creator_fee_rate: u64) -> Result<()> {
+    rates_within_denominator(creator_fee_rate, amm_config.trade_fee_rate, true)?;
     amm_config.creator_fee_rate = creator_fee_rate;
+    Ok(())
 }
 
 fn update_creator_fee_share_rate(
     amm_config: &mut Account<AmmConfig>,
     creator_fee_share_rate: u64,
-) {
-    assert!(creator_fee_share_rate <= FEE_RATE_DENOMINATOR_VALUE);
+) -> Result<()> {
+    require!(creator_fee_share_rate <= FEE_RATE_DENOMINATOR_VALUE, ErrorCode::InvalidInput);
     amm_config.creator_fee_share_rate = creator_fee_share_rate;
+    Ok(())
 }
 
 fn set_new_protocol_owner(amm_config: &mut Account<AmmConfig>, new_owner: Pubkey) -> Result<()> {

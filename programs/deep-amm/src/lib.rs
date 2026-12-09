@@ -3,7 +3,6 @@ pub mod error;
 pub mod instructions;
 pub mod states;
 pub mod utils;
-use crate::curve::fees::FEE_RATE_DENOMINATOR_VALUE;
 use anchor_lang::prelude::*;
 use instructions::*;
 pub use states::CreatorFeeOn;
@@ -311,10 +310,10 @@ pub mod deep_amm {
         create_pool_fee: u64,
         creator_fee_rate: u64,
     ) -> Result<()> {
-        assert!(trade_fee_rate + creator_fee_rate < FEE_RATE_DENOMINATOR_VALUE);
-        assert!(protocol_fee_rate <= FEE_RATE_DENOMINATOR_VALUE);
-        assert!(fund_fee_rate <= FEE_RATE_DENOMINATOR_VALUE);
-        assert!(fund_fee_rate + protocol_fee_rate <= FEE_RATE_DENOMINATOR_VALUE);
+        // DEEP (review DTA-01): upstream's unchecked `assert!`s on these rates are gone. The
+        // handler checks them all with checked math and returns errors: trade + creator within
+        // MAX_TOTAL_FEE_RATE (check_total_fee_cap), protocol <= 1e6, and fund locked to
+        // BUILDER_FUND_FEE_RATE (0), which also bounds fund + protocol.
         instructions::create_amm_config(
             ctx,
             index,

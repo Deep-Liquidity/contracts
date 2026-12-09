@@ -1,6 +1,7 @@
 //! DEEP V1 side-dependent swap math. New file, not in upstream (see NOTICE, modification 8).
-//! `calculator.rs`, `fees.rs` and `constant_product.rs` are untouched: legacy pools keep
-//! upstream's math byte for byte.
+//! `constant_product.rs` is untouched; `calculator.rs` and `fees.rs` keep upstream's legacy
+//! math except where a swap used to panic or fail (NOTICE, modification 12): the results of
+//! every swap upstream completed are unchanged.
 //!
 //! A V1 pool has a QUOTE token (SOL on TOKEN/SOL). Every fee is taken in it:
 //!

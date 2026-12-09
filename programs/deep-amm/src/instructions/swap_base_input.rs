@@ -97,33 +97,64 @@ pub fn swap_fees_v1(
     result: &crate::curve::calculator::SwapResult,
     is_buy: bool,
     quote_mint: Pubkey,
-) -> SwapFeesV1 {
-    SwapFeesV1 {
+) -> Result<SwapFeesV1> {
+    Ok(SwapFeesV1 {
         pool_id,
         is_buy,
         quote_mint,
-        lp_fee: u64::try_from(result.trade_fee - result.protocol_fee).unwrap(),
-        protocol_fee: u64::try_from(result.protocol_fee).unwrap(),
-        reward_fee: u64::try_from(result.creator_fee).unwrap(),
+        lp_fee: swap_amount_u64(
+            result
+                .trade_fee
+                .checked_sub(result.protocol_fee)
+                .ok_or(ErrorCode::MathOverflow)?,
+        )?,
+        protocol_fee: swap_amount_u64(result.protocol_fee)?,
+        reward_fee: swap_amount_u64(result.creator_fee)?,
         reward_model: pool_state.reward_model,
-    }
+    })
+}
+
+/// DEEP (review DTA-03): a curve amount as `u64`, `MathOverflow` instead of an `unwrap` panic.
+pub fn swap_amount_u64(x: u128) -> Result<u64> {
+    u64::try_from(x).map_err(|_| error!(ErrorCode::MathOverflow))
+}
+
+/// DEEP (review DTA-01): the creator rate a LEGACY pool swaps with (the config's, or 0 when
+/// the pool has the creator fee off), after checking that the trade fee plus it is within the
+/// 10% hard cap per side, as `v1_rates` does for V1 pools. Config creation and updates enforce
+/// the cap too; this keeps a swap from charging above it whatever the config holds.
+pub fn legacy_creator_fee_rate(pool_state: &PoolState, amm_config: &AmmConfig) -> Result<u64> {
+    let creator_fee_rate = pool_state.adjust_creator_fee_rate(amm_config.creator_fee_rate);
+    crate::instructions::check_total_fee_cap(amm_config.trade_fee_rate, creator_fee_rate)?;
+    Ok(creator_fee_rate)
 }
 
 /// DEEP: a swap's events, as log lines first (`SwapEvent` then, for a V1 pool, its
-/// `SwapFeesV1`, back to back as before) and then both again through the event CPI in the same
-/// order. Log readers that pair the two lines keep working; the CPI copies are never truncated.
+/// `SwapFeesV1`, back to back as before, then a referred swap's `ReferralFee`) and then the
+/// same again through the event CPI in the same order. Log readers that pair the lines keep
+/// working; the CPI copies are never truncated. review DTA-07: called as the swap's very last
+/// step, after the invariant check, both transfers, the referral payout and the oracle
+/// update, so nothing fallible follows an emitted event. (Before, `ReferralFee` went out with
+/// its payout, log and CPI together, after the two others; the log copies now come first.)
 pub fn emit_swap_events(
     ctx_event_authority: &AccountInfo<'_>,
     swap: SwapEvent,
     fees: Option<SwapFeesV1>,
+    referral: Option<ReferralFee>,
 ) -> Result<()> {
     emit!(swap);
     if let Some(f) = &fees {
         emit!(*f);
     }
+    if let Some(r) = &referral {
+        emit!(*r);
+    }
     crate::emit_event_cpi(&swap, ctx_event_authority)?;
     if let Some(f) = &fees {
         crate::emit_event_cpi(f, ctx_event_authority)?;
+    }
+    if let Some(r) = &referral {
+        crate::emit_event_cpi(r, ctx_event_authority)?;
     }
     Ok(())
 }
@@ -163,7 +194,7 @@ pub fn swap_base_input<'info>(
     )?;
     let constant_before = u128::from(total_input_token_amount)
         .checked_mul(u128::from(total_output_token_amount))
-        .unwrap();
+        .ok_or(ErrorCode::MathOverflow)?;
 
     // DEEP V1: a pool is priced with the fee model it was created under, and only by a
     // config of that same model. A V1 pool's fee side is its quote token, so "creator fee on
@@ -181,8 +212,8 @@ pub fn swap_base_input<'info>(
             is_creator_fee_on_input,
         )
     } else {
-        let creator_fee_rate =
-            pool_state.adjust_creator_fee_rate(ctx.accounts.amm_config.creator_fee_rate);
+        // review DTA-01: the legacy rates are held to the 10% cap here too
+        let creator_fee_rate = legacy_creator_fee_rate(pool_state, &ctx.accounts.amm_config)?;
         CurveCalculator::swap_base_input(
             u128::from(actual_amount_in),
             u128::from(total_input_token_amount),
@@ -198,7 +229,7 @@ pub fn swap_base_input<'info>(
 
     let constant_after = u128::from(result.new_input_vault_amount)
         .checked_mul(u128::from(result.new_output_vault_amount))
-        .unwrap();
+        .ok_or(ErrorCode::MathOverflow)?;
     #[cfg(feature = "enable-log")]
     msg!(
         "input_amount:{}, output_amount:{}, trade_fee:{}, input_transfer_fee:{}, constant_before:{},constant_after:{}, is_creator_fee_on_input:{}, creator_fee:{}",
@@ -211,18 +242,17 @@ pub fn swap_base_input<'info>(
         is_creator_fee_on_input,
         result.creator_fee,
     );
-    require_eq!(
-        u64::try_from(result.input_amount).unwrap(),
-        actual_amount_in
-    );
+    require_eq!(swap_amount_u64(result.input_amount)?, actual_amount_in);
     let (input_transfer_amount, input_transfer_fee) = (amount_in, transfer_fee);
     let (output_transfer_amount, output_transfer_fee) = {
-        let amount_out = u64::try_from(result.output_amount).unwrap();
+        let amount_out = swap_amount_u64(result.output_amount)?;
         let transfer_fee = get_transfer_fee(
             &ctx.accounts.output_token_mint.to_account_info(),
             amount_out,
         )?;
-        let amount_received = amount_out.checked_sub(transfer_fee).unwrap();
+        let amount_received = amount_out
+            .checked_sub(transfer_fee)
+            .ok_or(ErrorCode::MathOverflow)?;
         require_gt!(amount_received, 0);
         require_gte!(
             amount_received,
@@ -237,7 +267,7 @@ pub fn swap_base_input<'info>(
     // share of DEEP's protocol fee (quote token) before the rest accrues for DEEP.
     let (referral_accounts, hook_accounts) =
         crate::instructions::split_referral_accounts(ctx.remaining_accounts);
-    let protocol_fee_total = u64::try_from(result.protocol_fee).unwrap();
+    let protocol_fee_total = swap_amount_u64(result.protocol_fee)?;
     let (quote_mint_info, quote_program_info, quote_vault_info, quote_decimals) =
         if is_creator_fee_on_input {
             (
@@ -270,33 +300,37 @@ pub fn swap_base_input<'info>(
 
     if is_v1 {
         pool_state.update_fees_v1(
-            protocol_fee_total - referral_amount,
-            u64::try_from(result.creator_fee).unwrap(),
+            protocol_fee_total
+                .checked_sub(referral_amount)
+                .ok_or(ErrorCode::MathOverflow)?,
+            swap_amount_u64(result.creator_fee)?,
             trade_direction,
             is_creator_fee_on_input,
         )?;
     } else {
         pool_state.update_fees(
-            u64::try_from(result.protocol_fee).unwrap(),
-            u64::try_from(result.fund_fee).unwrap(),
-            u64::try_from(result.creator_fee).unwrap(),
+            swap_amount_u64(result.protocol_fee)?,
+            swap_amount_u64(result.fund_fee)?,
+            swap_amount_u64(result.creator_fee)?,
             trade_direction,
         )?;
     }
 
+    // The events' content is fixed here, from the curve result and the pre-swap reserves (no
+    // later step changes either); they are emitted at the very end (review DTA-07).
     let swap_event = SwapEvent {
         pool_id,
         input_vault_before: total_input_token_amount,
         output_vault_before: total_output_token_amount,
-        input_amount: u64::try_from(result.input_amount).unwrap(),
-        output_amount: u64::try_from(result.output_amount).unwrap(),
+        input_amount: swap_amount_u64(result.input_amount)?,
+        output_amount: swap_amount_u64(result.output_amount)?,
         input_transfer_fee,
         output_transfer_fee,
         base_input: true,
         input_mint: ctx.accounts.input_token_mint.key(),
         output_mint: ctx.accounts.output_token_mint.key(),
-        trade_fee: u64::try_from(result.trade_fee).unwrap(),
-        creator_fee: u64::try_from(result.creator_fee).unwrap(),
+        trade_fee: swap_amount_u64(result.trade_fee)?,
+        creator_fee: swap_amount_u64(result.creator_fee)?,
         creator_fee_on_input: is_creator_fee_on_input,
     };
     let fees_v1 = if is_v1 {
@@ -310,15 +344,10 @@ pub fn swap_base_input<'info>(
             } else {
                 ctx.accounts.output_token_mint.key()
             },
-        ))
+        )?)
     } else {
         None
     };
-    emit_swap_events(
-        &ctx.accounts.event_authority.to_account_info(),
-        swap_event,
-        fees_v1,
-    )?;
     require_gte!(constant_after, constant_before);
 
     transfer_from_user_to_pool_vault(
@@ -344,10 +373,9 @@ pub fn swap_base_input<'info>(
         hook_accounts,
     )?;
 
-    if let Some(r) = &referral {
-        crate::instructions::pay_swap_referral(
+    let referral_event = if let Some(r) = &referral {
+        Some(crate::instructions::pay_swap_referral(
             r,
-            &ctx.accounts.event_authority.to_account_info(),
             ctx.accounts.authority.to_account_info(),
             quote_vault_info,
             quote_mint_info,
@@ -358,8 +386,10 @@ pub fn swap_base_input<'info>(
             ctx.accounts.payer.key(),
             is_creator_fee_on_input,
             protocol_fee_total,
-        )?;
-    }
+        )?)
+    } else {
+        None
+    };
 
     // update the previous price to the observation
     ctx.accounts.observation_state.load_mut()?.update(
@@ -368,6 +398,14 @@ pub fn swap_base_input<'info>(
         token_1_price_x64,
     )?;
     pool_state.recent_epoch = Clock::get()?.epoch;
+
+    // review DTA-07: every fallible step is done; only now do the events go out.
+    emit_swap_events(
+        &ctx.accounts.event_authority.to_account_info(),
+        swap_event,
+        fees_v1,
+        referral_event,
+    )?;
 
     Ok(())
 }

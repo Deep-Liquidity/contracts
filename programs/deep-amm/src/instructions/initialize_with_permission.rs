@@ -225,10 +225,12 @@ pub fn initialize_with_permission<'info>(
 /// * `reward_model`: 0 Standard, 1 Creator, 2 Holder. Immutable.
 /// * `reward_rate`: the token's reward rate per 1e6 (deep-curve passes the rate the token's
 ///   creator chose at launch), charged on both sides on top of the config's LP + DEEP rates.
-///   0 for Standard, at most `MAX_REWARD_RATE`. Immutable: no config change touches it.
+///   0 for Standard, 1..=`MAX_REWARD_RATE` for Creator / Holder (`validate_v1_reward_terms`).
+///   Immutable: no config change touches it.
 /// * the `creator` account is recorded as `pool_creator`, the only possible recipient of the
 ///   pool's reward fees: the token's creator (Creator), the token's deep-rewards holder vault
-///   (Holder). A Standard pool never accrues a reward.
+///   (Holder; any other account is refused with `InvalidRewardRecipient`). A Standard pool
+///   never accrues a reward.
 pub fn initialize_with_permission_v1<'info>(
     ctx: Context<'info, InitializeWithPermission<'info>>,
     init_amount_0: u64,
@@ -254,11 +256,23 @@ pub fn initialize_with_permission_v1<'info>(
         CreatorFeeOn::OnlyToken1 => ctx.accounts.token_0_mint.key() != wsol,
     };
     require!(quote_ok, ErrorCode::InvalidQuoteSide);
-    require!(
-        reward_rate <= crate::deep_keys::MAX_REWARD_RATE
-            && !(reward_model == REWARD_MODEL_STANDARD && reward_rate != 0),
-        ErrorCode::InvalidRewardRate
-    );
+    // review DTA-05: the same reward-terms rule as `initialize_v1` and `set_v1` (Creator /
+    // Holder need a rate of at least 1; deep-curve never launches one without).
+    validate_v1_reward_terms(reward_model, reward_rate)?;
+    // review DTA-05: a Holder pool's reward fees can only go to the token's holder vault,
+    // whoever opens it (deep-curve's graduation passes exactly that address,
+    // `reward_recipient_address`). `set_v1` checks the stored `pool_creator` again.
+    if reward_model == REWARD_MODEL_HOLDER {
+        require_keys_eq!(
+            ctx.accounts.creator.key(),
+            v1_holder_recipient(
+                &creator_fee_on,
+                &ctx.accounts.token_0_mint.key(),
+                &ctx.accounts.token_1_mint.key(),
+            )?,
+            ErrorCode::InvalidRewardRecipient
+        );
+    }
     // DEEP (F3): a Holder pool quoted in anything but SOL needs the deep-rewards distributor
     // of (token, quote) to exist already (remaining account). Its reward fees reach the
     // token's holder vault as that quote token, and a token without a distributor there is

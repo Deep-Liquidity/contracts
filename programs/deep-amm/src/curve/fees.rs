@@ -76,10 +76,19 @@ impl Fees {
         trade_fee_rate: u64,
         creator_fee_rate: u64,
     ) -> Option<u128> {
+        // DEEP (review DTA-01/02): checked sum (no overflow panic), and a pool whose trade and
+        // creator rates are both 0 charges no fee at all, so there is nothing to split: the
+        // creator's part is 0 (as V1's `split_fee` does) instead of a division by zero that
+        // failed every swap of the pool. A nonzero total with both rates 0 cannot come from
+        // `trading_fee`, so it stays an error.
+        let rate_sum = trade_fee_rate.checked_add(creator_fee_rate)?;
+        if rate_sum == 0 {
+            return if total_fee == 0 { Some(0) } else { None };
+        }
         floor_div(
             total_fee,
             u128::from(creator_fee_rate),
-            u128::from(trade_fee_rate + creator_fee_rate),
+            u128::from(rate_sum),
         )
     }
 

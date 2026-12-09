@@ -4844,6 +4844,16 @@
       "code": 6030,
       "name": "ReferralShareAboveCap",
       "msg": "Referral share is above the 50% ceiling of DEEP's protocol fee"
+    },
+    {
+      "code": 6031,
+      "name": "InvalidRewardRecipient",
+      "msg": "A Holder Rewards pool's reward recipient must be the token's holder vault"
+    },
+    {
+      "code": 6032,
+      "name": "DepositIntoEmptyReserve",
+      "msg": "A reserve of this pool is empty: deposits are refused, LPs can still withdraw"
     }
   ],
   "types": [
@@ -5091,6 +5101,9 @@
           },
           {
             "name": "lp_amount_before",
+            "docs": [
+              "`PoolState::lp_supply` before this deposit or withdrawal."
+            ],
             "type": "u64"
           },
           {
@@ -5110,27 +5123,42 @@
           {
             "name": "token_0_amount",
             "docs": [
-              "calculate result without transfer fee"
+              "GROSS pro-rata amount of token_0, excluding the Token-2022 transfer fee, on both",
+              "paths: deposit, the amount that enters the vault (the user pays",
+              "`token_0_amount + token_0_transfer_fee`); withdraw, the amount that leaves the vault",
+              "(the user receives the NET `token_0_amount - token_0_transfer_fee`). May be 0 on a",
+              "withdrawal whose share of token_0 rounds down to nothing (nothing is transferred)."
             ],
             "type": "u64"
           },
           {
             "name": "token_1_amount",
             "docs": [
-              "calculate result without transfer fee"
+              "GROSS pro-rata amount of token_1; the same rules as `token_0_amount`."
             ],
             "type": "u64"
           },
           {
             "name": "token_0_transfer_fee",
+            "docs": [
+              "Token-2022 transfer fee of token_0 (0 for SPL Token): paid on top on a deposit,",
+              "deducted from the user's receipt on a withdrawal."
+            ],
             "type": "u64"
           },
           {
             "name": "token_1_transfer_fee",
+            "docs": [
+              "Token-2022 transfer fee of token_1; the same rules as `token_0_transfer_fee`."
+            ],
             "type": "u64"
           },
           {
             "name": "change_type",
+            "docs": [
+              "0: deposit, 1: withdraw. Emitted only after the LP mint/burn and every transfer",
+              "succeeded."
+            ],
             "type": "u8"
           }
         ]
@@ -5549,7 +5577,9 @@
           {
             "name": "protocol_fee",
             "docs": [
-              "DEEP's whole protocol fee of the swap, quote token."
+              "DEEP's whole protocol fee of the swap, quote token: GROSS, before the referral share,",
+              "the same value as the swap's `SwapFeesV1.protocol_fee`. The pool",
+              "accrues `protocol_fee - amount` for DEEP."
             ],
             "type": "u64"
           },
@@ -5733,7 +5763,9 @@
     {
       "name": "SwapFeesV1",
       "docs": [
-        "DEEP V1: emitted right after `SwapEvent` by every swap of a V1 pool (`fee_model == 1`),",
+        "DEEP V1: emitted right after `SwapEvent` by every swap of a V1 pool (`fee_model == 1`)",
+        "(both, and a referred swap's `ReferralFee` after them, as the swap's last step, once every",
+        "check, transfer, referral payout and the oracle update succeeded),",
         "with the exact fee parts of that swap. All three amounts are in `quote_mint` (the input",
         "token of a buy, the output token of a sell). `SwapEvent` itself is unchanged; for a V1",
         "swap its `trade_fee` is `lp_fee + protocol_fee`, its `creator_fee` is `reward_fee` and its",
@@ -5771,8 +5803,11 @@
           {
             "name": "protocol_fee",
             "docs": [
-              "DEEP's part, accrued in `protocol_fees_token_<quote>`; leaves through",
-              "`collect_protocol_fee_to_vault` to the DEEP fee vault."
+              "DEEP's part, GROSS: the whole protocol fee the trader paid, before the referral",
+              "share. On a referred swap the pool accrues `protocol_fee - ReferralFee.amount`",
+              "in `protocol_fees_token_<quote>` (it leaves through `collect_protocol_fee_to_vault` to",
+              "the DEEP fee vault) and the referrer receives `ReferralFee.amount`; DEEP's net revenue",
+              "is this value minus that amount. Without a referral the two are equal."
             ],
             "type": "u64"
           },

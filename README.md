@@ -15,8 +15,12 @@ The same IDs are used on devnet. The IDLs are in [`idl/`](idl/). The TypeScript 
 
 ## What is in this repository
 
-This tree is the exact source of the token-pairs release (release commit `17d179d` of DEEP's
-development repository), limited to what the build needs:
+This tree is the source of DEEP's programs (development commit `1551a30`), limited to what the
+build needs. It adds `deep-amm` fixes from a preliminary security review (findings DTA-01 to
+DTA-08; changes listed in `programs/deep-amm/NOTICE`, modification 12) on top of the token-pairs
+release. **Those fixes are not deployed yet:** mainnet still runs the token-pairs release
+(`17d179d`), whose source is commit `d2d4ab5` of this repository. To verify the live programs,
+check out `d2d4ab5` (the hashes below are for that tree):
 
 - `programs/`: the three programs, with their Rust tests;
 - `Cargo.toml`, `Cargo.lock`, `Anchor.toml`: the Cargo workspace (Anchor 1.2.0);
@@ -70,10 +74,10 @@ solana-verify verify-from-repo -u mainnet-beta \
 ```
 
 Expected hashes (sha256 of the program bytes without trailing zeros, as `solana-verify` prints).
-This tree builds the token-pairs release, live on mainnet since 2026-11-27; before it, mainnet
-ran the previous release (`03a5c75`, git history of this repository):
+Commit `d2d4ab5` of this repository builds the token-pairs release, live on mainnet since
+2026-11-27; before it, mainnet ran the previous release (`03a5c75`, git history of this repository):
 
-| Program | This tree (`17d179d`, live on mainnet) | Previous release (`03a5c75`) |
+| Program | Token-pairs release (`17d179d`, commit `d2d4ab5` here, live on mainnet) | Previous release (`03a5c75`) |
 | --- | --- | --- |
 | `deep_curve` | `ffdc8b44b380acca455bf4285798c863b989eec0c5270ce9d8373228906cabf7` | `3a63be6b995cd9e2e3bdc9175cb8ebf4283110cf1daa07a70256c555d15c4213` |
 | `deep_amm` | `8d33f4d3ed65889f1cf6d7f06b0c6de4d6dcfeb0c6d52092f1f2b3f877e93e81` | `17e8f45289d6ffda8e1b7b6e948d5c4b97fb1f8a2c748d6431177184300b6052` |

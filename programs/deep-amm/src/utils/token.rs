@@ -366,12 +366,18 @@ pub fn get_transfer_inverse_fee(mint_info: &AccountInfo, post_fee_amount: u64) -
         if u16::from(transfer_fee.transfer_fee_basis_points) == MAX_FEE_BASIS_POINTS {
             u64::from(transfer_fee.maximum_fee)
         } else {
+            // DEEP (review DTA-03 sweep): errors instead of `unwrap` panics on a swap's path
             let transfer_fee = transfer_fee_config
                 .calculate_inverse_epoch_fee(epoch, post_fee_amount)
-                .unwrap();
+                .ok_or(ErrorCode::MathOverflow)?;
             let transfer_fee_for_check = transfer_fee_config
-                .calculate_epoch_fee(epoch, post_fee_amount.checked_add(transfer_fee).unwrap())
-                .unwrap();
+                .calculate_epoch_fee(
+                    epoch,
+                    post_fee_amount
+                        .checked_add(transfer_fee)
+                        .ok_or(ErrorCode::MathOverflow)?,
+                )
+                .ok_or(ErrorCode::MathOverflow)?;
             if transfer_fee != transfer_fee_for_check {
                 return err!(ErrorCode::TransferFeeCalculateNotMatch);
             }
@@ -394,7 +400,7 @@ pub fn get_transfer_fee(mint_info: &AccountInfo, pre_fee_amount: u64) -> Result<
     let fee = if let Ok(transfer_fee_config) = mint.get_extension::<TransferFeeConfig>() {
         transfer_fee_config
             .calculate_epoch_fee(Clock::get()?.epoch, pre_fee_amount)
-            .unwrap()
+            .ok_or(ErrorCode::MathOverflow)?
     } else {
         0
     };

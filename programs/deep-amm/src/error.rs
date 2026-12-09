@@ -102,4 +102,14 @@ pub enum ErrorCode {
     /// DEEP (docs/REFERRALS.md): `AmmConfig::referral_share_bps` above 50% of DEEP's fee.
     #[msg("Referral share is above the 50% ceiling of DEEP's protocol fee")]
     ReferralShareAboveCap,
+    /// DEEP V1 (review DTA-05): a Holder Rewards pool's reward recipient (`pool_creator`, the
+    /// `creator` account of `initialize_with_permission_v1`) must be the deep-rewards holder
+    /// vault of the pool's non-quote token.
+    #[msg("A Holder Rewards pool's reward recipient must be the token's holder vault")]
+    InvalidRewardRecipient,
+    /// DEEP (review DTA-04): `deposit` into a pool whose fee-excluded reserve of either token
+    /// is 0. A proportional deposit cannot refill it (and has no price to do so at); LPs exit
+    /// through `withdraw`, which pays the side that is left.
+    #[msg("A reserve of this pool is empty: deposits are refused, LPs can still withdraw")]
+    DepositIntoEmptyReserve,
 }

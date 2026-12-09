@@ -2000,3 +2000,120 @@ fn migrate_config_brings_a_pre_guardian_deployment_to_the_current_rules() {
     env.send(env.ix_set_paused(&g.pubkey(), true), &[&g])
         .expect("the guardian has its power");
 }
+
+// ─────────────── AUTO-SEND packing vs compute units (apps/api push-pipeline.ts) ───────────────
+
+/// The limits the API's AUTO-SEND pipeline requests per push (apps/api/src/indexer/push-pipeline.ts
+/// PUSH_SOL_CU / PUSH_TOKEN_CU): a transaction of n pushes asks for n times this.
+const PIPELINE_PUSH_SOL_CU: u32 = 100_000;
+const PIPELINE_PUSH_TOKEN_CU: u32 = 200_000;
+/// HOLDER_REWARDS_MAX_PUSHES_PER_TX upper bound (the env parser's ceiling).
+const PIPELINE_MAX_PUSHES_PER_TX: usize = 8;
+/// The pipeline's headroom rule (rewards-push-sim.ts): a push may use at most 80% of its limit.
+const PIPELINE_HEADROOM_PCT: u64 = 80;
+const COMPUTE_BUDGET_PROGRAM: Pubkey =
+    Pubkey::from_str_const("ComputeBudget111111111111111111111111111111");
+const TX_MAX_BYTES: usize = 1232;
+
+fn cu_limit_ix(units: u32) -> Instruction {
+    let mut data = vec![2u8];
+    data.extend_from_slice(&units.to_le_bytes());
+    Instruction { program_id: COMPUTE_BUDGET_PROGRAM, accounts: vec![], data }
+}
+fn cu_price_ix(micro_lamports: u64) -> Instruction {
+    let mut data = vec![3u8];
+    data.extend_from_slice(&micro_lamports.to_le_bytes());
+    Instruction { program_id: COMPUTE_BUDGET_PROGRAM, accounts: vec![], data }
+}
+
+/// A full tree of 2^depth leaves whose first `real` leaves pay `amount` to fresh wallets (no
+/// account yet, no ClaimStatus: the most expensive push) and the rest 1 unit to filler keys.
+fn packed_tree(d: &Dist, depth: u32, real: usize, amount: u64) -> (Vec<(Pubkey, Vec<[u8; 32]>)>, [u8; 32], u64) {
+    let n = 1usize << depth;
+    let mut owners = Vec::with_capacity(n);
+    let mut leaves = Vec::with_capacity(n);
+    let mut total = 0u64;
+    for i in 0..n {
+        let k = Pubkey::new_unique();
+        let a = if i < real { amount } else { 1 };
+        total += a;
+        leaves.push(leaf_hash(&d.key(), &k, a));
+        owners.push(k);
+    }
+    let claimants = (0..real).map(|i| (owners[i], proof_of(&leaves, i))).collect();
+    (claimants, root_of(&leaves).unwrap(), total)
+}
+
+/// One transaction exactly as the pipeline builds it: [limit n·cu, price, push × n], paid by
+/// the cranker (the root authority in production). Returns (CU used, limit, bytes).
+fn packed_push_run(token: bool, depth: u32, n: usize) -> Option<(u64, u64, usize)> {
+    let usd = Keypair::new();
+    let mut env = Env::new(if token { vec![usd.pubkey()] } else { vec![] });
+    let mint = Keypair::new();
+    env.create_mint(&mint, TOKEN, 6, false);
+    let d = if token {
+        env.create_mint(&usd, TOKEN_2022, 6, true);
+        Dist { mint: mint.pubkey(), reward_mint: usd.pubkey(), program: TOKEN_2022 }
+    } else {
+        Dist::sol(mint.pubkey())
+    };
+    env.init_distributor(&d);
+    // $200/SOL: 0.1 SOL is the $20 threshold; stablecoins at face value (6 decimals)
+    let amount = if token { 25_000_000 } else { SOL / 10 };
+    let real = n.min(1usize << depth);
+    let (claimants, root, total) = packed_tree(&d, depth, real, amount);
+    env.deposit(&d, total);
+    env.propose(&d, root, total, 100).unwrap();
+    env.set_mode(deep_rewards::PAYOUT_MODE_AUTO_SEND);
+    env.set_price(20_000_000_000, 5);
+    let cranker = env.user(100 * SOL);
+    let per = if token { PIPELINE_PUSH_TOKEN_CU } else { PIPELINE_PUSH_SOL_CU };
+    let limit = per * n as u32;
+    let mut ixs = vec![cu_limit_ix(limit), cu_price_ix(2_000)];
+    for (c, proof) in &claimants {
+        ixs.push(env.ix_push(&cranker.pubkey(), c, &d, amount, proof.clone()));
+    }
+    let tx = Transaction::new_signed_with_payer(&ixs, Some(&cranker.pubkey()), &[&cranker], env.svm.latest_blockhash());
+    let bytes = 1 + 64 + tx.message_data().len();
+    if bytes > TX_MAX_BYTES {
+        return None; // the pipeline never packs past the packet size
+    }
+    let before: Vec<u64> = claimants.iter().map(|(c, _)| env.received(c, &d)).collect();
+    let meta = env.send_ixs(ixs, &[&cranker]).unwrap_or_else(|e| {
+        panic!("{} depth {depth} × {n}: packed push refused ({e})", if token { "push_token" } else { "push_sol" })
+    });
+    for ((c, _), b) in claimants.iter().zip(before) {
+        assert_eq!(env.received(c, &d) - b, amount, "every packed wallet is paid exactly");
+    }
+    Some((meta.compute_units_consumed, limit as u64, bytes))
+}
+
+#[test]
+fn auto_send_packed_pushes_fit_the_pipeline_compute_budget() {
+    // every (proof depth, pushes per tx) the pipeline can send: up to its 8-per-tx ceiling and
+    // within the 1232-byte packet; depth 17 = 131,072 holders
+    for token in [false, true] {
+        let name = if token { "push_token (Token-2022, new ATA)" } else { "push_sol" };
+        let mut worst_pct = 0u64;
+        for depth in [1u32, 2, 3, 5, 7, 10, 14, 17] {
+            let mut fit = 0;
+            for n in 1..=PIPELINE_MAX_PUSHES_PER_TX.min(1usize << depth) {
+                let Some((used, limit, bytes)) = packed_push_run(token, depth, n) else { break };
+                fit = n;
+                let pct = used * 100 / limit;
+                worst_pct = worst_pct.max(pct);
+                println!(
+                    "AUTO-SEND CU {name}: depth {depth:>2}, {n} push(es), {bytes} B: {used} CU of {limit} ({pct}%, {} per push)",
+                    used.div_ceil(n as u64)
+                );
+                assert!(
+                    used * 100 <= limit * PIPELINE_HEADROOM_PCT,
+                    "{name} depth {depth} × {n}: {used} CU is over {PIPELINE_HEADROOM_PCT}% of {limit}"
+                );
+            }
+            println!("AUTO-SEND CU {name}: depth {depth:>2}: at most {fit} push(es) per transaction fit");
+            assert!(fit >= 1);
+        }
+        println!("AUTO-SEND CU {name}: highest use {worst_pct}% of the requested limit");
+    }
+}

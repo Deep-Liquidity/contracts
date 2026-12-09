@@ -121,7 +121,14 @@ pub fn withdraw<'info>(
         RoundDirection::Floor,
     )
     .ok_or(ErrorCode::ZeroTradingTokens)?;
-    if results.token_0_amount == 0 || results.token_1_amount == 0 {
+    // DEEP (review DTA-08 / DTA-04): each side is the pro-rata share rounded DOWN, so the
+    // pool never pays more than `lp_token_amount / lp_supply` of either fee-excluded reserve.
+    // One side may round to zero (a small redemption of an unbalanced pool) or be zero (that
+    // reserve is empty): the LP still exits with the other side, and the zero side is simply
+    // not transferred (the transfer helpers skip an amount of 0). Its fraction stays in the
+    // pool for the remaining LPs, so this can only cost the withdrawer, never the pool.
+    // Both sides zero is still rejected: the LP would be burned for nothing.
+    if results.token_0_amount == 0 && results.token_1_amount == 0 {
         return err!(ErrorCode::ZeroTradingTokens);
     }
     let token_0_amount = u64::try_from(results.token_0_amount).unwrap();
@@ -157,17 +164,6 @@ pub fn withdraw<'info>(
         receive_token_1_amount,
         token_1_transfer_fee
     );
-    crate::emit_both!(ctx, LpChangeEvent {
-        pool_id,
-        lp_amount_before: pool_state.lp_supply,
-        token_0_vault_before: total_token_0_amount,
-        token_1_vault_before: total_token_1_amount,
-        token_0_amount: receive_token_0_amount,
-        token_1_amount: receive_token_1_amount,
-        token_0_transfer_fee,
-        token_1_transfer_fee,
-        change_type: 1
-    });
 
     if receive_token_0_amount < minimum_token_0_amount
         || receive_token_1_amount < minimum_token_1_amount
@@ -175,6 +171,7 @@ pub fn withdraw<'info>(
         return Err(ErrorCode::ExceededSlippage.into());
     }
 
+    let lp_amount_before = pool_state.lp_supply;
     pool_state.lp_supply = pool_state.lp_supply.checked_sub(lp_token_amount).unwrap();
     token_burn(
         ctx.accounts.owner.to_account_info(),
@@ -217,6 +214,22 @@ pub fn withdraw<'info>(
         ctx.remaining_accounts,
     )?;
     pool_state.recent_epoch = Clock::get()?.epoch;
+
+    // DEEP (review DTA-07): emitted after every fallible step (slippage checks, LP burn,
+    // both transfers), so the event describes a withdrawal that happened.
+    crate::emit_both!(ctx, LpChangeEvent {
+        pool_id,
+        lp_amount_before,
+        token_0_vault_before: total_token_0_amount,
+        token_1_vault_before: total_token_1_amount,
+        // DEEP (review DTA-06): the gross amount that leaves the vault, as on deposit (the
+        // amount that enters it). The user receives `token_X_amount - token_X_transfer_fee`.
+        token_0_amount,
+        token_1_amount,
+        token_0_transfer_fee,
+        token_1_transfer_fee,
+        change_type: 1
+    });
 
     Ok(())
 }

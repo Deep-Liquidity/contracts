@@ -6180,6 +6180,8 @@ const V1_ERR_FEE_MODEL_MISMATCH: u32 = 6020;
 const V1_ERR_INVALID_REWARD_MODEL: u32 = 6021;
 const V1_ERR_INVALID_QUOTE_SIDE: u32 = 6022;
 const V1_ERR_INVALID_REWARD_RATE: u32 = 6023;
+/// deep-amm `InvalidRewardRecipient` (review DTA-05).
+const V1_ERR_INVALID_REWARD_RECIPIENT: u32 = 6031;
 const ANCHOR_CONSTRAINT_ADDRESS: u32 = 2012;
 const ANCHOR_ACCOUNT_NOT_INITIALIZED: u32 = 3012;
 
@@ -7109,18 +7111,43 @@ fn v1_pool_creation_rules_with_and_without_permission() {
         .unwrap_err(),
         V1_ERR_INVALID_REWARD_RATE
     );
-    // valid: a Holder-model pool whose reward goes to the named recipient
+    // review DTA-05: a reward model needs a reward rate, as in `initialize_v1`
+    for model in [REWARD_MODEL_CREATOR, REWARD_MODEL_HOLDER] {
+        assert_eq!(
+            try_init(
+                &mut env,
+                amm_config_1(),
+                &k1,
+                v1_data_rate(quote_on(wsol_is_0), model, 0)
+            )
+            .unwrap_err(),
+            V1_ERR_INVALID_REWARD_RATE
+        );
+    }
+    // review DTA-05: a Holder pool's reward can only go to the token's holder vault, never
+    // to a recipient the payer names
+    assert_eq!(
+        try_init(
+            &mut env,
+            amm_config_1(),
+            &k1,
+            v1_data(quote_on(wsol_is_0), REWARD_MODEL_HOLDER),
+        )
+        .unwrap_err(),
+        V1_ERR_INVALID_REWARD_RECIPIENT
+    );
+    // valid: a Creator-model pool whose reward goes to the named recipient
     try_init(
         &mut env,
         amm_config_1(),
         &k1,
-        v1_data(quote_on(wsol_is_0), REWARD_MODEL_HOLDER),
+        v1_data(quote_on(wsol_is_0), REWARD_MODEL_CREATOR),
     )
     .expect("initialize_with_permission_v1");
     let raw = read_v1_pool(&env, &k1.pool_state);
     assert_eq!(
         (raw.fee_model, raw.reward_model, raw.reward_rate),
-        (1, 2, 10_000)
+        (1, 1, 10_000)
     );
     assert_eq!(raw.pool_creator, recipient);
     assert_eq!(raw.creator_fee_on, if wsol_is_0 { 1 } else { 2 });

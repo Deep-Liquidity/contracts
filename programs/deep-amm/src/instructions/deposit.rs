@@ -101,6 +101,15 @@ pub fn deposit<'info>(
         ctx.accounts.token_0_vault.amount,
         ctx.accounts.token_1_vault.amount,
     )?;
+    // DEEP (review DTA-04, deposit side): a proportional deposit cannot refill an empty
+    // reserve. The pro-rata amount of an empty side is always 0, and a pool with one empty
+    // reserve has no price to deposit at: depositing only the other side would hand it to the
+    // first swap into the empty side (with an empty input reserve the constant-product curve
+    // pays out nearly the whole other reserve for any input). Rejected with its own error; the recovery path is `withdraw`, which pays an LP
+    // the side that is left (DTA-08). A fresh price needs a new pool.
+    if total_token_0_amount == 0 || total_token_1_amount == 0 {
+        return err!(ErrorCode::DepositIntoEmptyReserve);
+    }
     let results = CurveCalculator::lp_tokens_to_trading_tokens(
         u128::from(lp_token_amount),
         u128::from(pool_state.lp_supply),
@@ -109,6 +118,9 @@ pub fn deposit<'info>(
         RoundDirection::Ceiling,
     )
     .ok_or(ErrorCode::ZeroTradingTokens)?;
+    // Both reserves are positive here, so a zero side means `lp_token_amount` is too small to
+    // be worth one base unit of it. Still rejected: minting LP without paying that side would
+    // dilute the other LPs.
     if results.token_0_amount == 0 || results.token_1_amount == 0 {
         return err!(ErrorCode::ZeroTradingTokens);
     }
@@ -143,18 +155,6 @@ pub fn deposit<'info>(
         transfer_token_1_amount,
         transfer_token_1_fee
     );
-
-    crate::emit_both!(ctx, LpChangeEvent {
-        pool_id,
-        lp_amount_before: pool_state.lp_supply,
-        token_0_vault_before: total_token_0_amount,
-        token_1_vault_before: total_token_1_amount,
-        token_0_amount,
-        token_1_amount,
-        token_0_transfer_fee: transfer_token_0_fee,
-        token_1_transfer_fee: transfer_token_1_fee,
-        change_type: 0
-    });
 
     if transfer_token_0_amount > maximum_token_0_amount
         || transfer_token_1_amount > maximum_token_1_amount
@@ -192,6 +192,7 @@ pub fn deposit<'info>(
         ctx.remaining_accounts,
     )?;
 
+    let lp_amount_before = pool_state.lp_supply;
     pool_state.lp_supply = pool_state.lp_supply.checked_add(lp_token_amount).unwrap();
 
     token_mint_to(
@@ -203,6 +204,20 @@ pub fn deposit<'info>(
         &[&[crate::AUTH_SEED.as_bytes(), &[pool_state.auth_bump]]],
     )?;
     pool_state.recent_epoch = Clock::get()?.epoch;
+
+    // DEEP (review DTA-07): emitted after every fallible step (slippage checks, both
+    // transfers, the LP mint), so the event describes a deposit that happened.
+    crate::emit_both!(ctx, LpChangeEvent {
+        pool_id,
+        lp_amount_before,
+        token_0_vault_before: total_token_0_amount,
+        token_1_vault_before: total_token_1_amount,
+        token_0_amount,
+        token_1_amount,
+        token_0_transfer_fee: transfer_token_0_fee,
+        token_1_transfer_fee: transfer_token_1_fee,
+        change_type: 0
+    });
 
     Ok(())
 }

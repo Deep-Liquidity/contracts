@@ -44,9 +44,14 @@ pub fn create_amm_config(
         fund_fee_rate == crate::deep_keys::BUILDER_FUND_FEE_RATE,
         ErrorCode::BuilderFeeLocked
     );
+    // review DTA-01: the same checked cap as update_amm_config (the saturating sum here was
+    // already safe; one helper keeps both instructions identical).
+    super::update_config::check_total_fee_cap(trade_fee_rate, creator_fee_rate)?;
+    // the bound update_amm_config puts on param 1: DEEP's share of the trade fee is at most
+    // all of it (above 1e6 a swap would book more protocol fee than the trader paid)
     require!(
-        trade_fee_rate.saturating_add(creator_fee_rate) <= crate::deep_keys::MAX_TOTAL_FEE_RATE,
-        ErrorCode::FeeRateAboveCap
+        protocol_fee_rate <= crate::curve::fees::FEE_RATE_DENOMINATOR_VALUE,
+        ErrorCode::InvalidInput
     );
     require!(
         create_pool_fee <= crate::deep_keys::MAX_CREATE_POOL_FEE,

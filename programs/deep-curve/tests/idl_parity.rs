@@ -24,10 +24,9 @@ fn idl_address_matches_program_id() {
 fn idl_instructions_match_sdk_vectors() {
     let idl: Value = serde_json::from_str(IDL).unwrap();
     let vectors: Value = serde_json::from_str(VECTORS).unwrap();
-    // The IDL describes the upgraded programs, whose emitting instructions take the two
-    // `#[event_cpi]` accounts: the `instructions_cpi` shape (ix_vectors.rs checks that the
-    // legacy shape, `instructions`, is the same minus that pair).
-    let vecs = vectors["instructions_cpi"].as_object().unwrap();
+    // The emitting instructions take the two `#[event_cpi]` accounts; the SDK's vectors (one
+    // shape, ix_vectors.rs) always carry them.
+    let vecs = vectors["instructions"].as_object().unwrap();
 
     let mut covered = std::collections::BTreeSet::new();
     for (vec_name, v) in vecs {

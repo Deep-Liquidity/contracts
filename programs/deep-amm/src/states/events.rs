@@ -5,18 +5,27 @@ use anchor_lang::prelude::*;
 #[cfg_attr(feature = "client", derive(Debug))]
 pub struct LpChangeEvent {
     pub pool_id: Pubkey,
+    /// `PoolState::lp_supply` before this deposit or withdrawal.
     pub lp_amount_before: u64,
     /// pool vault sub trade fees
     pub token_0_vault_before: u64,
     /// pool vault sub trade fees
     pub token_1_vault_before: u64,
-    /// calculate result without transfer fee
+    /// GROSS pro-rata amount of token_0, excluding the Token-2022 transfer fee, on both
+    /// paths: deposit, the amount that enters the vault (the user pays
+    /// `token_0_amount + token_0_transfer_fee`); withdraw, the amount that leaves the vault
+    /// (the user receives the NET `token_0_amount - token_0_transfer_fee`). May be 0 on a
+    /// withdrawal whose share of token_0 rounds down to nothing (nothing is transferred).
     pub token_0_amount: u64,
-    /// calculate result without transfer fee
+    /// GROSS pro-rata amount of token_1; the same rules as `token_0_amount`.
     pub token_1_amount: u64,
+    /// Token-2022 transfer fee of token_0 (0 for SPL Token): paid on top on a deposit,
+    /// deducted from the user's receipt on a withdrawal.
     pub token_0_transfer_fee: u64,
+    /// Token-2022 transfer fee of token_1; the same rules as `token_0_transfer_fee`.
     pub token_1_transfer_fee: u64,
-    // 0: deposit, 1: withdraw
+    /// 0: deposit, 1: withdraw. Emitted only after the LP mint/burn and every transfer
+    /// succeeded.
     pub change_type: u8,
 }
 
@@ -44,7 +53,9 @@ pub struct SwapEvent {
     pub creator_fee_on_input: bool,
 }
 
-/// DEEP V1: emitted right after `SwapEvent` by every swap of a V1 pool (`fee_model == 1`),
+/// DEEP V1: emitted right after `SwapEvent` by every swap of a V1 pool (`fee_model == 1`)
+/// (both, and a referred swap's `ReferralFee` after them, as the swap's last step, once every
+/// check, transfer, referral payout and the oracle update succeeded),
 /// with the exact fee parts of that swap. All three amounts are in `quote_mint` (the input
 /// token of a buy, the output token of a sell). `SwapEvent` itself is unchanged; for a V1
 /// swap its `trade_fee` is `lp_fee + protocol_fee`, its `creator_fee` is `reward_fee` and its
@@ -60,8 +71,11 @@ pub struct SwapFeesV1 {
     pub quote_mint: Pubkey,
     /// Stays in the pool as reserve (liquidity providers).
     pub lp_fee: u64,
-    /// DEEP's part, accrued in `protocol_fees_token_<quote>`; leaves through
-    /// `collect_protocol_fee_to_vault` to the DEEP fee vault.
+    /// DEEP's part, GROSS: the whole protocol fee the trader paid, before the referral
+    /// share. On a referred swap the pool accrues `protocol_fee - ReferralFee.amount`
+    /// in `protocol_fees_token_<quote>` (it leaves through `collect_protocol_fee_to_vault` to
+    /// the DEEP fee vault) and the referrer receives `ReferralFee.amount`; DEEP's net revenue
+    /// is this value minus that amount. Without a referral the two are equal.
     pub protocol_fee: u64,
     /// The reward part, accrued in `creator_fees_token_<quote>` for `pool_creator`; 0 for a
     /// Standard pool.

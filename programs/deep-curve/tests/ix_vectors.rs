@@ -104,51 +104,33 @@ fn check(name: &str, expected_metas: Metas, expected_data: Vec<u8>) {
     check_in(deep_curve::ID, name, expected_metas, expected_data)
 }
 
-/// `metas` without the two `#[event_cpi]` accounts (the event authority then the program),
-/// wherever the pair sits: the account list of the programs deployed before the upgrade. The
-/// metas of a struct without `#[event_cpi]` come back unchanged.
-fn strip_event_cpi(metas: &Metas, program: &Pubkey) -> Metas {
-    let pair = [
-        (event_authority(program).to_string(), false, false),
-        (program.to_string(), false, false),
-    ];
-    let mut out = Vec::with_capacity(metas.len());
-    let mut i = 0;
-    while i < metas.len() {
-        if metas[i..].starts_with(&pair) {
-            i += 2;
-            continue;
-        }
-        out.push(metas[i].clone());
-        i += 1;
-    }
-    assert!(
-        out.len() == metas.len() || out.len() + 2 == metas.len(),
-        "the event-CPI pair must occur at most once"
-    );
-    out
-}
-
-/// Both fixture shapes against the one Anchor account struct: `instructions_cpi` (the upgraded
-/// programs, with the `#[event_cpi]` accounts the struct carries) must equal `expected_metas`,
-/// and `instructions` (the account lists of the programs deployed before the upgrade, what the
-/// SDK builds by default) must equal the same metas without that pair.
+/// The fixture against the Anchor account struct. There is ONE shape: the SDK always builds
+/// the account list the program takes, with the two `#[event_cpi]` accounts wherever the
+/// struct carries them (an instruction without them fails with AccountNotEnoughKeys).
 fn check_in(program: Pubkey, name: &str, expected_metas: Metas, expected_data: Vec<u8>) {
     let v: Value = serde_json::from_str(VECTORS).unwrap();
-    check_shape(
-        &v["instructions_cpi"][name],
-        program,
-        &format!("{name} (cpi)"),
-        &expected_metas,
-        &expected_data,
-    );
-    check_shape(
-        &v["instructions"][name],
-        program,
-        &format!("{name} (legacy)"),
-        &strip_event_cpi(&expected_metas, &program),
-        &expected_data,
-    );
+    let ix = &v["instructions"][name];
+    check_shape(ix, program, name, &expected_metas, &expected_data);
+}
+
+/// The fixture has no second, shorter shape: the account lists without the event-CPI pair (the
+/// builders' default until 2026-11-27, which the deployed programs reject) are gone for good.
+#[test]
+fn fixtures_have_one_shape() {
+    let v: Value = serde_json::from_str(VECTORS).unwrap();
+    assert!(v["instructions_cpi"].is_null(), "instructions_cpi is back");
+    // spot check on the instruction that failed on mainnet: a curve buy ends with the pair
+    let keys: Vec<String> = v["instructions"]["buy"]["keys"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|m| m["pubkey"].as_str().unwrap().to_string())
+        .collect();
+    let n = keys.len();
+    assert!(n >= 2, "buy: account count");
+    let authority = event_authority(&deep_curve::ID).to_string();
+    assert_eq!(keys[n - 2], authority, "buy: event_authority");
+    assert_eq!(keys[n - 1], deep_curve::ID.to_string(), "buy: program");
 }
 
 fn check_shape(
@@ -1071,19 +1053,8 @@ fn referral_instructions() {
 const QUOTE_MINT: u8 = 13;
 const ROUTE_POOL: u8 = 14;
 
-/// The new instructions exist only in the upgraded program, so the SDK always includes their
-/// event-CPI accounts: both fixture shapes must equal the full Anchor metas.
 fn check_new(name: &str, expected_metas: Metas, expected_data: Vec<u8>) {
-    let v: Value = serde_json::from_str(VECTORS).unwrap();
-    for shape in ["instructions_cpi", "instructions"] {
-        check_shape(
-            &v[shape][name],
-            deep_curve::ID,
-            &format!("{name} ({shape})"),
-            &expected_metas,
-            &expected_data,
-        );
-    }
+    check(name, expected_metas, expected_data)
 }
 
 fn quote_params() -> deep_curve::QuoteConfigParams {

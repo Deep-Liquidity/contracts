@@ -153,6 +153,41 @@ pub const POOL_STATE_FEE_MODEL_OFFSET: usize = 413;
 pub const POOL_STATE_REWARD_MODEL_OFFSET: usize = 414;
 pub const POOL_STATE_REWARD_RATE_SNAPSHOT_OFFSET: usize = 421;
 
+/// DEEP V1 (review DTA-05): the ONE reward-terms invariant of every V1 pool, enforced the
+/// same way by `initialize_v1`, `initialize_with_permission_v1` and `PoolState::set_v1`:
+/// the model is Standard, Creator or Holder; Standard has a rate of 0; Creator and Holder
+/// have a rate of 1..=`MAX_REWARD_RATE` (a reward model with no reward is refused). This is
+/// deep-curve's own launch rule (`math::validate_launch_reward`: 1..=500 bps), so every
+/// token deep-curve can launch graduates under it.
+pub fn validate_v1_reward_terms(reward_model: u8, reward_rate: u64) -> Result<()> {
+    require!(
+        reward_model <= REWARD_MODEL_HOLDER,
+        ErrorCode::InvalidRewardModel
+    );
+    let standard = reward_model == REWARD_MODEL_STANDARD;
+    require!(
+        reward_rate <= crate::deep_keys::MAX_REWARD_RATE && standard == (reward_rate == 0),
+        ErrorCode::InvalidRewardRate
+    );
+    Ok(())
+}
+
+/// DEEP V1 (review DTA-05): the only reward recipient a Holder pool can have: the
+/// deep-rewards holder vault (`["holder_vault", mint]` of deep-rewards, the derivation
+/// deep-curve uses for `reward_recipient_address`) of the pool's NON-quote token.
+pub fn v1_holder_recipient(
+    quote_on: &CreatorFeeOn,
+    token_0_mint: &Pubkey,
+    token_1_mint: &Pubkey,
+) -> Result<Pubkey> {
+    let base_mint = match quote_on {
+        CreatorFeeOn::OnlyToken0 => token_1_mint,
+        CreatorFeeOn::OnlyToken1 => token_0_mint,
+        CreatorFeeOn::BothToken => return err!(ErrorCode::InvalidQuoteSide),
+    };
+    Ok(crate::deep_keys::holder_vault_address(base_mint))
+}
+
 /// The per-1e6 rates one V1 swap is charged at.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct V1Rates {
@@ -174,6 +209,11 @@ impl PoolState {
     /// DEEP V1: turns a freshly initialized pool into a V1 pool. `quote_on` is the side the
     /// fees are taken in (never `BothToken`); it is stored in `creator_fee_on`, so "the
     /// creator fee is on the input" means "the input is the quote token", i.e. a buy.
+    ///
+    /// Must run after `initialize` (it reads the stored mints and `pool_creator`). It enforces
+    /// the two V1 reward invariants every initializer shares (review DTA-05):
+    /// `validate_v1_reward_terms`, and a Holder pool's recipient (`pool_creator`) is the
+    /// deep-rewards holder vault of its NON-quote token (`v1_holder_recipient`).
     pub fn set_v1(
         &mut self,
         quote_on: CreatorFeeOn,
@@ -184,16 +224,17 @@ impl PoolState {
             quote_on != CreatorFeeOn::BothToken,
             ErrorCode::InvalidQuoteSide
         );
-        require!(
-            reward_model <= REWARD_MODEL_HOLDER,
-            ErrorCode::InvalidRewardModel
-        );
-        // A Standard pool has no reward; a reward rate is at most MAX_REWARD_RATE.
+        validate_v1_reward_terms(reward_model, reward_rate)?;
+        if reward_model == REWARD_MODEL_HOLDER {
+            let holder_vault =
+                v1_holder_recipient(&quote_on, &self.token_0_mint, &self.token_1_mint)?;
+            require_keys_eq!(
+                self.pool_creator,
+                holder_vault,
+                ErrorCode::InvalidRewardRecipient
+            );
+        }
         let standard = reward_model == REWARD_MODEL_STANDARD;
-        require!(
-            reward_rate <= crate::deep_keys::MAX_REWARD_RATE && !(standard && reward_rate != 0),
-            ErrorCode::InvalidRewardRate
-        );
         self.fee_model = crate::states::FEE_MODEL_V1;
         self.reward_model = reward_model;
         self.padding2 = [0u8; 6];
@@ -412,6 +453,12 @@ impl PoolState {
 
     pub fn token_price_x32(&self, vault_0: u64, vault_1: u64) -> Result<(u128, u128)> {
         let (token_0_amount, token_1_amount) = self.vault_amount_without_fee(vault_0, vault_1)?;
+        // DEEP (review DTA-04): an empty side (its vault holds only accrued fees) has no
+        // price; an error instead of the division-by-zero panic.
+        require!(
+            token_0_amount > 0 && token_1_amount > 0,
+            ErrorCode::EmptySupply
+        );
         Ok((
             token_1_amount as u128 * Q32 as u128 / token_0_amount as u128,
             token_0_amount as u128 * Q32 as u128 / token_1_amount as u128,
@@ -563,6 +610,83 @@ impl PoolState {
 pub mod pool_test {
     use super::*;
 
+    /// A fresh pool (default mints) whose recorded recipient is the holder vault of its
+    /// non-quote token, as every initializer records for a Holder pool.
+    fn holder_ready() -> PoolState {
+        let mut p = PoolState::default();
+        p.pool_creator = crate::deep_keys::holder_vault_address(&Pubkey::default());
+        p
+    }
+
+    /// review DTA-05: one reward-terms rule (Standard 0, Creator / Holder 1..=MAX) and a
+    /// Holder pool's recipient is the holder vault of its NON-quote token, nothing else.
+    #[test]
+    fn set_v1_enforces_one_rate_rule_and_the_holder_vault() {
+        // the free invariant, shared with both initializers
+        assert!(validate_v1_reward_terms(REWARD_MODEL_STANDARD, 0).is_ok());
+        assert!(validate_v1_reward_terms(REWARD_MODEL_STANDARD, 1).is_err());
+        for model in [REWARD_MODEL_CREATOR, REWARD_MODEL_HOLDER] {
+            assert!(validate_v1_reward_terms(model, 0).is_err());
+            assert!(validate_v1_reward_terms(model, 1).is_ok());
+            assert!(validate_v1_reward_terms(model, crate::deep_keys::MAX_REWARD_RATE).is_ok());
+            assert!(
+                validate_v1_reward_terms(model, crate::deep_keys::MAX_REWARD_RATE + 1).is_err()
+            );
+        }
+        assert!(validate_v1_reward_terms(3, 0).is_err());
+
+        let (m0, m1) = (Pubkey::new_unique(), Pubkey::new_unique());
+        let base = |quote_on: &CreatorFeeOn| v1_holder_recipient(quote_on, &m0, &m1).unwrap();
+        assert_eq!(
+            base(&CreatorFeeOn::OnlyToken0),
+            crate::deep_keys::holder_vault_address(&m1)
+        );
+        assert_eq!(
+            base(&CreatorFeeOn::OnlyToken1),
+            crate::deep_keys::holder_vault_address(&m0)
+        );
+        assert!(v1_holder_recipient(&CreatorFeeOn::BothToken, &m0, &m1).is_err());
+        for quote_on in [CreatorFeeOn::OnlyToken0, CreatorFeeOn::OnlyToken1] {
+            let fresh = |creator: Pubkey| {
+                let mut p = PoolState::default();
+                p.token_0_mint = m0;
+                p.token_1_mint = m1;
+                p.pool_creator = creator;
+                p
+            };
+            // a wrong recipient: an arbitrary key, or the QUOTE token's holder vault
+            let quote_vault = if quote_on == CreatorFeeOn::OnlyToken0 {
+                crate::deep_keys::holder_vault_address(&m0)
+            } else {
+                crate::deep_keys::holder_vault_address(&m1)
+            };
+            for wrong in [Pubkey::new_unique(), quote_vault] {
+                let mut p = fresh(wrong);
+                assert!(p
+                    .set_v1(quote_on.clone(), REWARD_MODEL_HOLDER, 10_000)
+                    .is_err());
+                let untouched = (p.fee_model, p.reward_model);
+                assert_eq!(untouched, (0, 0));
+                // a Creator pool may name any recipient (deep-curve: the token's creator)
+                fresh(wrong)
+                    .set_v1(quote_on.clone(), REWARD_MODEL_CREATOR, 10_000)
+                    .unwrap();
+            }
+            let mut ok = fresh(base(&quote_on));
+            ok.set_v1(quote_on.clone(), REWARD_MODEL_HOLDER, 10_000)
+                .unwrap();
+            let v = (ok.fee_model, ok.reward_model, ok.reward_rate_snapshot);
+            assert_eq!(v, (1, REWARD_MODEL_HOLDER, 10_000));
+            // a reward model with no reward is refused, even with the right recipient
+            assert!(fresh(base(&quote_on))
+                .set_v1(quote_on.clone(), REWARD_MODEL_HOLDER, 0)
+                .is_err());
+            assert!(fresh(Pubkey::new_unique())
+                .set_v1(quote_on.clone(), REWARD_MODEL_CREATOR, 0)
+                .is_err());
+        }
+    }
+
     #[test]
     fn pool_state_size_test() {
         assert_eq!(std::mem::size_of::<PoolState>(), PoolState::LEN - 8)
@@ -668,6 +792,7 @@ pub mod pool_test {
         let untouched = pool_state.fee_model;
         assert_eq!(untouched, 0);
 
+        let mut pool_state = holder_ready();
         pool_state
             .set_v1(CreatorFeeOn::OnlyToken1, REWARD_MODEL_HOLDER, 10_000)
             .unwrap();
@@ -693,9 +818,11 @@ pub mod pool_test {
             .set_v1(CreatorFeeOn::OnlyToken0, REWARD_MODEL_STANDARD, 1)
             .is_err());
         for model in [REWARD_MODEL_CREATOR, REWARD_MODEL_HOLDER] {
-            let mut p = PoolState::default();
+            let mut p = holder_ready();
             assert!(p.set_v1(CreatorFeeOn::OnlyToken0, model, 50_001).is_err());
-            for rate in [0, 100, 50_000] {
+            // review DTA-05: a reward model needs a reward rate (1..=MAX_REWARD_RATE)
+            assert!(p.set_v1(CreatorFeeOn::OnlyToken0, model, 0).is_err());
+            for rate in [1, 100, 50_000] {
                 p.set_v1(CreatorFeeOn::OnlyToken0, model, rate).unwrap();
                 let v = p.reward_rate_snapshot;
                 assert_eq!(v, rate);
@@ -732,7 +859,7 @@ pub mod pool_test {
         assert!(high.validate_v1_rates().is_ok());
         let sell = pool_state.v1_rates(&high, false).unwrap();
         assert_eq!((sell.lp, sell.protocol, sell.reward), (1_000, 49_000, 10_000));
-        let mut max = PoolState::default();
+        let mut max = holder_ready();
         max.set_v1(CreatorFeeOn::OnlyToken0, REWARD_MODEL_HOLDER, 50_000)
             .unwrap();
         assert_eq!(
@@ -767,7 +894,7 @@ pub mod pool_test {
             (CreatorFeeOn::OnlyToken0, TradeDirection::ZeroForOne),
             (CreatorFeeOn::OnlyToken1, TradeDirection::OneForZero),
         ] {
-            let mut pool_state = PoolState::default();
+            let mut pool_state = holder_ready();
             pool_state
                 .set_v1(quote_on.clone(), REWARD_MODEL_HOLDER, 10_000)
                 .unwrap();

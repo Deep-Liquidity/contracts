@@ -229,11 +229,8 @@ pub fn initialize_v1<'info>(
         CreatorFeeOn::OnlyToken1 => (m1, m0),
     };
     require!(base_mint != wsol, ErrorCode::InvalidQuoteSide);
-    let standard = reward_model == REWARD_MODEL_STANDARD;
-    require!(
-        reward_rate <= crate::deep_keys::MAX_REWARD_RATE && standard == (reward_rate == 0),
-        ErrorCode::InvalidRewardRate
-    );
+    // review DTA-05: one reward-terms rule for every initializer and `set_v1`.
+    validate_v1_reward_terms(reward_model, reward_rate)?;
     // the admin's current maximum, for pools anyone opens (never applied to an existing pool
     // nor to a graduation, which goes through `initialize_with_permission_v1`)
     require!(

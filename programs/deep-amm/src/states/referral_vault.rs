@@ -54,7 +54,9 @@ pub struct ReferralFee {
     pub trader: Pubkey,
     pub quote_mint: Pubkey,
     pub is_buy: bool,
-    /// DEEP's whole protocol fee of the swap, quote token.
+    /// DEEP's whole protocol fee of the swap, quote token: GROSS, before the referral share,
+    /// the same value as the swap's `SwapFeesV1.protocol_fee`. The pool
+    /// accrues `protocol_fee - amount` for DEEP.
     pub protocol_fee: u64,
     /// The referrer's part; `protocol_fee - amount` stays DEEP's.
     pub amount: u64,
